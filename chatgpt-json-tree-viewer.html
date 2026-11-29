@@ -109,7 +109,7 @@
      The file splitter builds its Worker from a Blob URL (worker-src blob:).
      The Google Fonts @import in the <style> block needs style-src + font-src. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' blob: data: https:; connect-src 'self' blob: data: https://cdn.jsdelivr.net; worker-src 'self' blob:; frame-src 'self' blob: data:; child-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>ChatGPT JSON Tree Viewer v8.8.3</title>
+<title>ChatGPT JSON Tree Viewer v8.9.0</title>
 <!-- Third-party libraries, integrity-pinned (SRI sha384). If a CDN ever serves a
      different file than the hash below, the browser refuses to run it. Hashes are
      the cdnjs-published values; re-check them if you ever bump a library version.
@@ -157,6 +157,7 @@
   --transition: 0.2s ease;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
   --font-ui: 'DM Sans', 'Outfit', system-ui, sans-serif;
+  --message-align: justify;
   --font-content: 'Literata', 'Georgia', serif;
 }
 [data-theme="light"] {
@@ -692,6 +693,17 @@ body {
 .search-conv-group-body.collapsed { display: none; }
 .search-conv-group-body .search-msg-item { border: none; margin-bottom: 4px; }
 
+/* Full-message hover preview: outside the clipped sidebar, above the graph. */
+#search-hover-preview { position:fixed; z-index:9100; display:flex; flex-direction:column; width:min(540px,calc(100vw - 24px)); max-height:min(65vh,580px); background:var(--bg-secondary); border:1px solid var(--border-light); border-radius:var(--radius-lg); box-shadow:0 8px 32px #0006; }
+#search-hover-preview[hidden] { display:none; }
+.search-hover-head { display:flex; gap:8px; align-items:center; padding:9px 12px; border-bottom:1px solid var(--border-color); flex-shrink:0; }
+.search-hover-head strong { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.search-hover-copy { display:flex; align-items:center; gap:6px; padding:6px 12px; border-bottom:1px solid var(--border-color); flex-shrink:0; flex-wrap:wrap; }
+.search-hover-copy select { background:var(--bg-tertiary); border:1px solid var(--border-color); color:var(--text-primary); border-radius:var(--radius-sm); padding:4px 6px; font:12px var(--font-ui); min-width:0; }
+.search-hover-copy button { width:auto; padding:4px 10px; font:600 12px var(--font-ui); }
+.search-hover-body { overflow:auto; min-height:0; padding:12px 16px; white-space:pre-wrap; overflow-wrap:normal; font-size:13px; line-height:1.6; user-select:text; }
+.search-hover-body.md-content { white-space:normal; unicode-bidi:isolate; }
+.search-hover-body mark { background:var(--accent-yellow); color:#111; }
 /* ===== GRAPH AREA ===== */
 #graph-svg {
   width: 100%; height: 100%;
@@ -779,6 +791,7 @@ body {
 }
 .graph-ctrl-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .graph-ctrl-btn svg { width: 14px; height: 14px; }
+.graph-ctrl-btn:disabled { opacity: .4; cursor: not-allowed; background: var(--bg-secondary); color: var(--text-secondary); }
 
 /* Empty state */
 #empty-state {
@@ -848,7 +861,7 @@ body {
 }
 .content-scroll.code-view {
   font-family: var(--font-mono); font-size: 12px;
-  white-space: pre-wrap; word-break: break-all;
+  white-space: pre-wrap; word-break: normal;
   line-height: 1.6; color: var(--text-secondary);
 }
 
@@ -898,6 +911,25 @@ body {
 .md-content th { background: var(--bg-tertiary); font-weight: 600; }
 .md-content a { color: var(--accent-teal); text-decoration: none; }
 .md-content a:hover { text-decoration: underline; }
+
+/* Shared message typography: wrap at natural boundaries; scroll unusually long tokens. */
+#content-rendered, #content-markdown, #content-html, #content-json,
+#branch-content, .branch-msg-body, .search-hover-body, .record-raw,
+.search-msg-preview, .bm-preview, .recent-item-preview, .tt-preview {
+  text-align: var(--message-align, justify);
+  word-break: normal; overflow-wrap: normal; hyphens: none;
+}
+#branch-content { text-align: start; }
+#branch-content.branch-json-view { text-align: var(--message-align, justify); }
+.branch-msg-body { max-width: 100%; overflow-x: auto; }
+#content-markdown, .message-markdown, .search-hover-body, .tt-preview { unicode-bidi: plaintext; }
+.md-content :is(p,h1,h2,h3,h4,h5,h6,li,td,th,blockquote) { text-align: var(--message-align, justify); }
+.md-content ul, .md-content ol { margin-inline:20px 0; }
+.md-content blockquote { border-left:0; border-inline-start:3px solid var(--accent-teal); padding-left:0; padding-inline-start:12px; }
+/* Preserve the exact spacing and direction of fenced code. */
+.md-content pre { text-align:left; direction:ltr; unicode-bidi:isolate; white-space:pre-wrap; }
+.md-content code { hyphens:none; word-break:normal; overflow-wrap:normal; }
+@media print { .branch-msg-body, .md-content pre { overflow:visible; } }
 
 /* Metadata bar */
 .meta-bar {
@@ -959,7 +991,7 @@ body {
 .kind-filter-details { margin-top:5px; border-top:1px solid var(--border-color); padding-top:5px; }
 .kind-filter-details summary { font-size:11px; font-weight:600; color:var(--text-secondary); cursor:pointer; }
 .kind-default-select { background:var(--bg-tertiary); color:var(--text-primary); border:1px solid var(--border-color); border-radius:5px; padding:5px 7px; font-size:12px; }
-.record-raw { font:12px/1.65 var(--font-mono); white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text-secondary); margin:0; }
+.record-raw { font:12px/1.65 var(--font-mono); white-space:pre-wrap; overflow-wrap:normal; color:var(--text-secondary); margin:0; }
 
 .kind-progress { box-shadow: inset 0 0 0 1px #38bdf8; }
 
@@ -1240,18 +1272,34 @@ body {
 .cl-raw {
   margin: 0; padding: 20px 24px 24px; overflow-x: auto;
   font-family: var(--font-mono); font-size: 12px; line-height: 1.6;
-  color: var(--text-secondary); white-space: pre-wrap; word-break: break-word;
+  color: var(--text-secondary); white-space: pre-wrap; word-break: normal;
   background: var(--bg-primary);
 }
 .cl-entry-raw {
   margin: 0; padding: 16px 0 22px; overflow-x: auto;
   font-family: var(--font-mono); font-size: 12px; line-height: 1.6;
-  color: var(--text-secondary); white-space: pre-wrap; word-break: break-word;
+  color: var(--text-secondary); white-space: pre-wrap; word-break: normal;
   background: var(--bg-primary);
 }
 
 /* Settings modal */
-.settings-body { padding: 20px; overflow-y: auto; flex: 1; min-height: 0; }
+.settings-body { padding: 20px; overflow-y: auto; flex: 1; min-height: 0; min-width:0; }
+#modal-settings .modal-box { height: min(680px, 85vh); }
+#settings-tabs { display:flex; flex-direction:column; gap:3px; padding:10px 6px; width:168px; border-right:1px solid var(--border-color); flex-shrink:0; overflow-y:auto; background:var(--bg-panel); }
+#settings-tabs button { background:none; border:0; border-left:3px solid transparent; border-radius:var(--radius-sm); padding:10px 9px; color:var(--text-secondary); cursor:pointer; font:600 12px var(--font-ui); text-align:left; flex-shrink:0; }
+#settings-tabs button[aria-selected="true"] { color:var(--accent-teal); border-left-color:var(--accent-teal); background:var(--bg-active); }
+#modal-settings .setting-row { gap:12px; }
+#modal-settings .setting-combo { flex-shrink:0; }
+#modal-settings .setting-combo input[type="range"] { width:100px; min-width:0; }
+@media (max-width:650px) {
+  #settings-tabs { width:115px; padding:6px 3px; }
+  #settings-tabs button { padding:8px 5px; font-size:11px; }
+  #modal-settings .settings-body { padding:12px; }
+  #modal-settings .setting-row { flex-wrap:wrap; }
+  #modal-settings .setting-row select { max-width:100%; }
+}
+#settings-tabs button:hover { background:var(--bg-hover); }
+.setting-group[hidden] { display:none; }
 .setting-group { margin-bottom: 20px; }
 .setting-group h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 10px; }
 .setting-row {
@@ -1409,6 +1457,7 @@ g.node.is-selected .node-selection-indicator { display: inline; }
 .search-role-btn.active[data-srole="assistant"] { background: rgba(34,197,94,0.2);   color: #4ade80; border-color: rgba(74,222,128,0.5); }
 .search-role-btn.active[data-srole="system"]    { background: rgba(107,114,128,0.2); color: #9ca3af; border-color: rgba(156,163,175,0.5); }
 .search-role-btn.active[data-srole="other"]     { background: rgba(168,85,247,0.2);  color: #c084fc; border-color: rgba(192,132,252,0.5); }
+.search-role-btn.active[data-srole="none"],
 .search-role-btn.active[data-srole="all"]       { background: var(--bg-active); color: var(--text-primary); border-color: var(--border-light); }
 #search-results-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 6px 6px; }
 .search-empty { padding: 18px 10px; text-align: center; font-size: 12px; color: var(--text-muted); line-height: 1.6; }
@@ -1741,7 +1790,7 @@ g.node.is-selected .node-selection-indicator { display: inline; }
         <circle cx="12" cy="12" r="2" fill="currentColor" opacity="0.5"/>
       </svg>
       ChatGPT JSON Tree Viewer
-      <span class="logo-version">v8.8.3</span>
+      <span class="logo-version">v8.9.0</span>
     </div>
     <button class="topbar-btn primary" onclick="document.getElementById('file-input').click()" title="Load conversation files — JSON, Markdown/Text, or an opencode .db (you can also drag files onto the graph)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1989,6 +2038,7 @@ g.node.is-selected .node-selection-indicator { display: inline; }
           <button class="search-role-btn active" data-srole="system" title="Include System messages in the search results">System</button>
           <button class="search-role-btn active" data-srole="other" title="Include messages with other or unknown roles in the search results">Other</button>
           <button class="search-role-btn active" data-srole="all" title="Include every role in the search results">All</button>
+          <button class="search-role-btn" data-srole="none" title="Deselect all search roles so you can choose only the roles you want">None</button>
         </div>
         <div id="search-results-list"></div>
       </div>
@@ -2076,6 +2126,9 @@ g.node.is-selected .node-selection-indicator { display: inline; }
         <button class="graph-ctrl-btn" id="btn-fit" title="Fit to screen">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
         </button>
+        <button class="graph-ctrl-btn" id="btn-focus-selected" title="Return to selected node at a readable zoom level" aria-label="Return to selected node" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+        </button>
         <button class="graph-ctrl-btn" id="btn-toggle-minimap" title="Toggle minimap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
         </button>
@@ -2121,7 +2174,7 @@ g.node.is-selected .node-selection-indicator { display: inline; }
               </div>
             </div>
             <div class="content-toolbar">
-              <button class="view-mode-btn active" data-mode="auto" title="Choose the best view per record: commands and tool output as literal source, normal replies as formatted Markdown">Auto</button>
+              <button class="view-mode-btn active" data-mode="auto" title="Choose the best view per record: user prompts follow Settings, technical records show source, and assistant replies are rendered">Auto</button>
               <button class="view-mode-btn" data-mode="rendered" title="View the message as formatted rich text">Rendered</button>
               <button class="view-mode-btn" data-mode="markdown" title="View the raw Markdown source of the message">Markdown</button>
               <button class="view-mode-btn" data-mode="html" title="View the rendered HTML source of the message">HTML</button>
@@ -2133,18 +2186,18 @@ g.node.is-selected .node-selection-indicator { display: inline; }
               <button class="action-btn" id="btn-export" title="Download this message as a file (.md / .html / .json depending on the view mode)">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               </button>
-              <button class="action-btn" id="btn-popout" title="Open this message in a pop-out window (with in-place view switching and per-message copy)">
+              <button class="action-btn" id="btn-popout" title="Open this message in a new browser tab with shared view, copy and print controls">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
               </button>
-              <button class="action-btn" id="btn-pdf" title="Save this message as a paginated PDF">
+              <button class="action-btn" id="btn-pdf" title="Open this message for manual printing or saving as PDF, with shared view options">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
               </button>
               <button class="action-btn" id="btn-toggle-meta" title="Show or hide the node metadata bar (model, timestamps, token counts)" style="font-size:10px;font-family:var(--font-mono)">M</button>
               <button class="action-btn" id="btn-star-node" title="Star this message to keep it in the Starred list" style="font-size:14px">☆</button>
               <button class="action-btn active" id="btn-toggle-highlight" title="Highlight search terms inside the rendered message" style="font-size:10px;font-family:var(--font-mono)">H</button>
             </div>
-            <div class="content-scroll md-content" id="content-rendered"></div>
-            <div class="content-scroll code-view" id="content-markdown" style="display:none"></div>
+            <div class="content-scroll md-content" id="content-rendered" dir="auto"></div>
+            <div class="content-scroll code-view" id="content-markdown" dir="auto" style="display:none"></div>
             <div class="content-scroll code-view" id="content-html" style="display:none"></div>
             <div class="content-scroll code-view" id="content-json" style="display:none"></div>
             <div class="meta-bar" id="meta-bar">
@@ -2174,10 +2227,10 @@ g.node.is-selected .node-selection-indicator { display: inline; }
               <button class="action-btn" id="btn-export-branch" title="Download the visible branch as .html / .md / .json depending on the view mode">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               </button>
-              <button class="action-btn" id="btn-popout-branch" title="Open this branch in a new browser tab (view switching and copy stay available inside)">
+              <button class="action-btn" id="btn-popout-branch" title="Open this branch in a new browser tab with view, copy and print controls">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
               </button>
-              <button class="action-btn" id="btn-pdf-branch" title="Open the visible branch for manual printing or saving as PDF (half-inch print margins)">
+              <button class="action-btn" id="btn-pdf-branch" title="Open the visible branch for manual printing or saving as PDF, with shared view and smart page-break options">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
               </button>
               <button class="action-btn" id="btn-toggle-branch-index" title="Toggle branch index">
@@ -2188,9 +2241,9 @@ g.node.is-selected .node-selection-indicator { display: inline; }
             </div>
             <div class="branch-extent-row" role="group" aria-label="Branch path endpoint">
               <span class="branch-extent-title">Path:</span>
-              <button type="button" class="branch-extent-btn active" data-branch-extent="selected" aria-pressed="true" title="Show the conversation from the beginning up to the selected message">To selected</button>
-              <button type="button" class="branch-extent-btn" data-branch-extent="latest" aria-pressed="false" title="Continue past the selected message to the newest final reply reachable on this branch">To latest reply</button>
-              <span class="branch-extent-info" id="branch-extent-info" aria-live="polite">Ends at the selected message</span>
+              <button type="button" class="branch-extent-btn" data-branch-extent="selected" aria-pressed="false" title="Show the conversation from the beginning up to the selected message">To selected</button>
+              <button type="button" class="branch-extent-btn active" data-branch-extent="latest" aria-pressed="true" title="Continue past the selected message to the newest final reply reachable on this branch">To latest reply</button>
+              <span class="branch-extent-info" id="branch-extent-info" aria-live="polite">Continues to the latest reply</span>
             </div>
             <!-- Branch search + filter bar -->
             <div id="branch-filter-bar">
@@ -2208,7 +2261,7 @@ g.node.is-selected .node-selection-indicator { display: inline; }
                 <button type="button" class="kind-preset" data-kind-preset="replies" title="Only show user messages, final answers, and older assistant replies">Replies</button>
                 <button type="button" class="kind-preset" data-kind-preset="final" title="Only show explicitly marked final answers; older unmarked assistant replies will be hidden">Final only</button>
               </div>
-              <details class="kind-filter-details" id="branch-kind-details" open>
+              <details class="kind-filter-details" id="branch-kind-details">
                 <summary title="Expand or collapse individual message type filters">Customize message types <span id="kind-visible-count"></span></summary>
                 <div class="kind-choice-row" id="branch-kind-choices" role="group" aria-label="Individual message type filters"></div>
               </details>
@@ -2266,7 +2319,7 @@ g.node.is-selected .node-selection-indicator { display: inline; }
 <!-- TOOLTIP -->
 <div id="tooltip">
   <div class="tt-role" id="tt-role"></div>
-  <div class="tt-preview" id="tt-preview"></div>
+  <div class="tt-preview" id="tt-preview" dir="auto"></div>
 </div>
 
 <!-- CONTEXT MENU -->
@@ -2462,12 +2515,13 @@ g.node.is-selected .node-selection-indicator { display: inline; }
 
 <!-- SETTINGS MODAL -->
 <div class="modal-backdrop" id="modal-settings">
-  <div class="modal-box" style="max-width:480px">
+  <div class="modal-box" style="max-width:880px">
     <div class="modal-header">
       <h2>Settings</h2>
       <button class="modal-close" title="Close this dialog" onclick="closeModal('modal-settings')">✕</button>
     </div>
-    <div class="modal-body" style="overflow-y:auto">
+    <div class="modal-body">
+      <div id="settings-tabs" role="tablist" aria-orientation="vertical" aria-label="Settings categories"></div>
       <div class="settings-body" id="settings-body"></div>
     </div>
   </div>
@@ -2577,7 +2631,7 @@ g.node.is-selected .node-selection-indicator { display: inline; }
 <div class="modal-backdrop" id="modal-help">
   <div class="modal-box" style="max-width:900px;width:94vw;height:82vh;">
     <div class="modal-header">
-      <h2>ChatGPT JSON Tree Viewer v8.8.3 - Help</h2>
+      <h2>ChatGPT JSON Tree Viewer v8.9.0 - Help</h2>
       <button class="modal-close" title="Close this dialog" onclick="closeModal('modal-help')">✕</button>
     </div>
     <div class="modal-body" style="flex-direction:column;overflow:hidden;">
@@ -2638,19 +2692,22 @@ const state = {
   viewMode: 'auto',        // auto|rendered|markdown|html|json
   showMeta: false,
   settings: {
-    showSystem: true,
-    showOther: true,
+    showSystem: false,
+    showOther: false,
     tooltips: true,
     tooltipDelay: 800,
     largeFileWarn: 300,  // MB threshold for large file warning, 0 = never warn
     exportChunkSize: 1000, // conversations per chunk when export is large, 0 = always single file
-    searchDebounceMs: 220, // ms delay before search runs after user stops typing
+    searchHoverDismissMs: 300, // grace period when leaving a result or its preview
+    searchDebounceMs: 300, // ms delay before search runs after user stops typing
     searchDebounceEnabled: true,
-    recentNodesEnabled: true,   // show the Recent tab and record visits
+    recentNodesEnabled: false,   // show the Recent tab and record visits
     recentNodesMax: 25,         // maximum recent visits to keep
-    rememberHistory: true,      // auto-save stars + visits in localStorage
+    rememberHistory: false,      // auto-save stars + visits in localStorage
     loadExternalImages: false,  // privacy by default: do not load images from message URLs
-    hiddenMessageKinds: [],     // global message-type visibility across graph, branch and search
+    hiddenMessageKinds: ['thinking','thinking-recap','progress','command','tool-call','command-output','tool-output','tool-status','tool-error','structured','system','other'], // Replies preset by default
+    messageAlignment: 'justify', // shared alignment across conversation views and print
+    autoUserView: 'markdown',    // user prompts in Auto; configurable independently
     defaultViewMode: 'auto',    // automatic literal source for technical records, rendered prose otherwise
   },
   transform: d3.zoomIdentity,
@@ -2677,9 +2734,14 @@ try {
   Object.assign(state.settings, s);
 } catch(e) {}
 // Validate persisted values; old settings have no message-type preferences.
+state.settings.searchHoverDismissMs = Number.isFinite(Number(state.settings.searchHoverDismissMs)) ? Math.max(0, Math.min(5000, Math.round(Number(state.settings.searchHoverDismissMs)))) : 300;
 if (!Array.isArray(state.settings.hiddenMessageKinds)) state.settings.hiddenMessageKinds = [];
 state.settings.hiddenMessageKinds = [...new Set(state.settings.hiddenMessageKinds.filter(v => typeof v === 'string'))];
 if (!['auto','rendered','markdown'].includes(state.settings.defaultViewMode)) state.settings.defaultViewMode = 'auto';
+const MESSAGE_ALIGNMENTS = [['justify','Justified'],['start','Start (automatic LTR/RTL)'],['end','End (automatic LTR/RTL)'],['left','Left'],['center','Center'],['right','Right']];
+function validMessageAlignment(value) { return MESSAGE_ALIGNMENTS.some(([key]) => key === value) ? value : 'justify'; }
+state.settings.messageAlignment = validMessageAlignment(state.settings.messageAlignment);
+document.documentElement.style.setProperty('--message-align', state.settings.messageAlignment);
 state.viewMode = state.settings.defaultViewMode;
 state.branchViewMode = state.settings.defaultViewMode;
 
@@ -3914,7 +3976,7 @@ function buildHistorySection(title, entries, isStarSection) {
         <span class="recent-item-conv">${escapeHtml(convTitle)}</span>
         ${isStarSection ? '' : `<span class="recent-item-time">${formatHistoryTime(entry.ts)}</span>`}
       </div>
-      <div class="recent-item-preview">${escapeHtml(preview || '(empty message)')}</div>`;
+      <div class="recent-item-preview" dir="auto">${escapeHtml(preview || '(empty message)')}</div>`;
 
     if (conv && node) {
       const dateStr = formatNodeDate(node.message?.create_time);
@@ -4049,7 +4111,7 @@ function buildSessionData() {
   return {
     _type: SESSION_FILE_TYPE,
     _version: 1,
-    app: 'ChatGPT JSON Tree Viewer v8.8.3',
+    app: 'ChatGPT JSON Tree Viewer v8.9.0',
     savedAt: new Date().toISOString(),
     activeConvId: state.activeConvId,
     starred,
@@ -4214,7 +4276,9 @@ function syncSearchRoleButtons() {
   document.querySelectorAll('.search-role-btn').forEach(btn => {
     const role = btn.dataset.srole;
     if (role === 'all') btn.classList.toggle('active', all.every(r => state.searchRoleFilters.has(r)));
+    else if (role === 'none') btn.classList.toggle('active', state.searchRoleFilters.size === 0);
     else btn.classList.toggle('active', state.searchRoleFilters.has(role));
+    btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
   });
 }
 
@@ -4222,9 +4286,9 @@ function toggleSearchRole(role) {
   const all = ['user', 'assistant', 'system', 'other'];
   if (role === 'all') {
     all.forEach(r => state.searchRoleFilters.add(r));
+  } else if (role === 'none') {
+    state.searchRoleFilters.clear();
   } else if (state.searchRoleFilters.has(role)) {
-    // Keep at least one role enabled so the results never become empty by accident.
-    if (state.searchRoleFilters.size === 1) { showNotif('Keep at least one role enabled'); return; }
     state.searchRoleFilters.delete(role);
   } else {
     state.searchRoleFilters.add(role);
@@ -4337,6 +4401,7 @@ function kindColor(node) { return KIND_COLORS[getNodeKind(node).kind] || KIND_CO
 function isKindVisible(node) { return !state.settings.hiddenMessageKinds.includes(getNodeKind(node).kind); }
 function effectiveMessageView(node, requested) {
   if (requested !== 'auto') return requested;
+  if (node && getNodeRole(node) === 'user') return state.settings.autoUserView === 'markdown' ? 'markdown' : 'rendered';
   const kind = getNodeKind(node).kind;
   const ct = node?.message?.content?.content_type || '';
   // Literal formatting is important for commands, structured data, logs and tool results.
@@ -4504,6 +4569,7 @@ function renderGraph(conv) {
   const svg = d3.select('#graph-svg');
   const root = d3.select('#graph-root');
   root.selectAll('*').remove();
+  updateFocusSelectedButton();
 
   if (!conv) {
     document.getElementById('empty-state').style.display = '';
@@ -4838,6 +4904,7 @@ function getDescendants(nodeId) {
 }
 
 function updateNodeHighlights() {
+  updateFocusSelectedButton();
   const sel = state.selectedNodeId;
   const searchIds = getSearchMatchIds();
   const ancestors = sel ? getAncestors(sel) : new Set();
@@ -5093,12 +5160,12 @@ function applyViewMode() {
   });
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.viewMode));
   const auto = document.querySelector('[data-mode="auto"]');
-  if (auto) auto.title = `Automatic view (${effective} for this message): technical records show literal text, normal replies are rendered`;
+  if (auto) auto.title = `Automatic view (${effective} for this message): technical records show literal text; user prompts follow Settings; assistant replies are rendered`;
 }
 
 // Branch view mode state
 if (!state.branchViewMode) state.branchViewMode = state.settings.defaultViewMode;
-if (!state.branchExtent) state.branchExtent = 'selected'; // selected | latest
+if (!state.branchExtent) state.branchExtent = 'latest'; // selected | latest
 if (!state.branchVisibleRoles) state.branchVisibleRoles = new Set(['user','assistant','system','other']);
 if (!state.branchSearchScopes) state.branchSearchScopes = new Set(['user','assistant','system','other']);
 if (!state.branchSearchQuery) state.branchSearchQuery = '';
@@ -5213,12 +5280,13 @@ function renderBranchContent() {
   const searchScopes = state.branchSearchScopes;
   const branchContent = document.getElementById('branch-content');
   branchContent.innerHTML = '';
+  branchContent.classList.toggle('branch-json-view', mode === 'json');
 
   if (mode === 'json') {
     branchContent.style.fontFamily = 'var(--font-mono)';
     branchContent.style.fontSize = '12px';
     branchContent.style.whiteSpace = 'pre-wrap';
-    branchContent.style.wordBreak = 'break-all';
+    branchContent.style.wordBreak = 'normal';
     branchContent.style.color = 'var(--text-secondary)';
     // Apply role filter to JSON too
     const filtered = path.filter(n => visibleRoles.has(roleBucket(getNodeRole(n))) && isKindVisible(n));
@@ -5275,7 +5343,7 @@ function renderBranchContent() {
       body = bodyEl;
     } else {
       const pre = document.createElement('pre');
-      pre.style.cssText = 'font-family:var(--font-mono);font-size:12px;white-space:pre-wrap;word-break:break-all;color:var(--text-secondary);margin:0;';
+      pre.style.cssText = 'font-family:var(--font-mono);font-size:12px;white-space:pre-wrap;word-break:normal;color:var(--text-secondary);margin:0;';
       if (effectiveMessageView(node, mode) === 'markdown') {
         pre.textContent = text || '';
         if (q && hasSearchHit && state.highlightSearchTerms) highlightTextInElement(pre, q);
@@ -5362,6 +5430,10 @@ function renderBranchContent() {
       locRow.textContent = breadcrumb;
       header.appendChild(locRow);
     }
+    body.classList.add('branch-msg-body');
+    const messageMode = effectiveMessageView(node, mode);
+    if (messageMode === 'markdown') body.classList.add('message-markdown');
+    body.dir = messageMode === 'html' ? 'ltr' : 'auto';
     wrap.appendChild(header);
     wrap.appendChild(body);
     if (effectiveMessageView(node, mode) === 'rendered') addCodeCopyButtons(wrap);
@@ -5507,7 +5579,7 @@ function updateBranchIndex() {
         <span class="bm-role" style="color:${roleColor}">${escapeHtml(getNodeKind(node).label)}</span>
         ${levelLabel ? `<span style="font-size:9px;font-family:var(--font-mono);color:var(--accent-teal);background:rgba(0,212,170,0.1);padding:1px 4px;border-radius:3px;margin-left:auto">${levelLabel}</span>` : ''}
       </div>
-      <div class="bm-preview">${escapeHtml(text.slice(0, 80))}</div>
+      <div class="bm-preview" dir="auto">${escapeHtml(text.slice(0, 80))}</div>
     `;
     item.addEventListener('click', () => {
       // Update selection and graph highlights without replacing the branch view
@@ -5529,7 +5601,21 @@ function updateBranchIndex() {
 }
 
 
-function scrollToNode(nodeId, zoomIn = false) {
+function updateFocusSelectedButton() {
+  const btn = document.getElementById('btn-focus-selected');
+  const id = state.selectedNodeId;
+  btn.disabled = !state.activeConvId || !id || !zoom || !state.nodePositions.has(id) || !getNodeGElement(id);
+}
+
+function focusSelectedNode() {
+  updateFocusSelectedButton();
+  if (document.getElementById('btn-focus-selected').disabled) return;
+  // A fixed readable scale recovers from both extreme zoom-in and zoom-out.
+  // Do not select again, record a visit, move nodes, or rebuild the branch.
+  scrollToNode(state.selectedNodeId, false, 1.4);
+}
+
+function scrollToNode(nodeId, zoomIn = false, exactScale = null) {
   const g = getNodeGElement(nodeId);
   if (!g || !zoom) return;
   const pos = state.nodePositions.get(nodeId);
@@ -5538,7 +5624,7 @@ function scrollToNode(nodeId, zoomIn = false) {
   const W = area.offsetWidth, H = area.offsetHeight;
   // Nothing to centre on while the graph panel is hidden (mobile layout).
   if (!W || !H) return;
-  const targetScale = zoomIn ? Math.max(state.transform.k, 1.4) : state.transform.k;
+  const targetScale = exactScale ?? (zoomIn ? Math.max(state.transform.k, 1.4) : state.transform.k);
   const t = d3.zoomIdentity
     .translate(W / 2 - targetScale * pos.x, H / 2 - targetScale * pos.y)
     .scale(targetScale);
@@ -5647,6 +5733,10 @@ function safeMessageHtml(markdown) {
       a.setAttribute('referrerpolicy', 'no-referrer');
     }
   });
+  // Derive text direction independently for prose blocks; leave literal code LTR.
+  template.content.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,ul,ol,blockquote,td,th').forEach(el => {
+    if (!el.hasAttribute('dir')) el.setAttribute('dir', 'auto');
+  });
   return template.innerHTML;
 }
 
@@ -5658,7 +5748,120 @@ function escapeHtml(s) {
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
+let searchHoverTimer = null;
+let searchHoverDismissTimer = null;
+let searchHoverPanel = null;
+let searchHoverItem = null;
+let searchHoverNode = null;
+let searchHoverCopyGeneration = 0;
+async function copySearchHoverMessage() {
+  const node = searchHoverNode;
+  if (!node || !searchHoverPanel || searchHoverPanel.hidden) return;
+  const generation = ++searchHoverCopyGeneration;
+  const btn = searchHoverPanel.querySelector('.search-hover-copy button');
+  const kind = searchHoverPanel.querySelector('select').value;
+  const md = getNodeText(node) || '';
+  let feedback = 'Copied!';
+  try {
+    if (kind === 'rendered') {
+      const html = safeMessageHtml(md);
+      const holder = document.createElement('template');
+      holder.innerHTML = html;
+      const plain = holder.content.textContent || md;
+      try {
+        if (!window.ClipboardItem || !navigator.clipboard?.write) throw new Error('Rich clipboard unavailable');
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], {type:'text/html'}),
+          'text/plain': new Blob([plain], {type:'text/plain'})
+        })]);
+      } catch (_) {
+        await navigator.clipboard.writeText(md);
+        feedback = 'Copied Markdown';
+        showNotif('Rich clipboard unavailable; copied Markdown instead.', 'error');
+      }
+    } else {
+      const value = kind === 'json' ? JSON.stringify(node, null, 2) : kind === 'html' ? safeMessageHtml(md) : md;
+      await navigator.clipboard.writeText(value);
+    }
+  } catch (_) {
+    feedback = 'Copy failed';
+    showNotif('Clipboard unavailable. Check browser clipboard permissions.', 'error');
+  }
+  if (generation !== searchHoverCopyGeneration || searchHoverPanel.hidden) return;
+  btn.textContent = feedback;
+  setTimeout(() => { if (generation === searchHoverCopyGeneration) btn.textContent = 'Copy'; }, 1500);
+}
+function cancelSearchHoverDismiss() { clearTimeout(searchHoverDismissTimer); }
+function scheduleSearchHoverDismiss() {
+  cancelSearchHoverDismiss();
+  if (searchHoverPanel && !searchHoverPanel.hidden) {
+    searchHoverDismissTimer = setTimeout(closeSearchHover, state.settings.searchHoverDismissMs);
+  }
+}
+function closeSearchHover() {
+  clearTimeout(searchHoverTimer);
+  cancelSearchHoverDismiss();
+  searchHoverItem = null;
+  searchHoverNode = null;
+  searchHoverCopyGeneration++;
+  if (searchHoverPanel) { searchHoverPanel.hidden = true; searchHoverPanel.querySelector('.search-hover-body').replaceChildren(); }
+}
+function bindSearchHover(item, conv, node, query) {
+  item.title = 'Hover to read the full message; click to jump to it';
+  item.addEventListener('mouseenter', () => {
+    clearTimeout(searchHoverTimer);
+    cancelSearchHoverDismiss();
+    if (searchHoverItem === item && searchHoverPanel && !searchHoverPanel.hidden) return;
+    searchHoverTimer = setTimeout(() => {
+      if (!item.isConnected) return;
+      if (!searchHoverPanel) {
+        searchHoverPanel = document.createElement('aside');
+        searchHoverPanel.id = 'search-hover-preview';
+        searchHoverPanel.setAttribute('aria-label', 'Search result message preview');
+        searchHoverPanel.innerHTML = '<div class="search-hover-head"><strong></strong><button type="button" class="action-btn" title="Close the message preview" aria-label="Close preview">×</button></div><div class="search-hover-copy"><select aria-label="Copy format" title="Choose the format for copying the full message"><option value="markdown" title="Original Markdown source">Markdown</option><option value="rendered" title="Formatted rich text">Rendered</option><option value="html" title="Sanitized HTML source code">HTML code</option><option value="json" title="Complete original node JSON">JSON</option></select><button type="button" class="action-btn" title="Copy the entire previewed message in the selected format" aria-live="polite">Copy</button></div><div class="search-hover-body md-content" dir="auto" tabindex="0" title="Scroll to read the complete rendered message"></div>';
+        searchHoverPanel.querySelector('.search-hover-head button').onclick = closeSearchHover;
+        searchHoverPanel.querySelector('.search-hover-copy button').onclick = copySearchHoverMessage;
+        const copyFormat = searchHoverPanel.querySelector('select');
+        copyFormat.addEventListener('pointerdown', cancelSearchHoverDismiss);
+        copyFormat.addEventListener('change', () => {
+          searchHoverCopyGeneration++;
+          searchHoverPanel.querySelector('.search-hover-copy button').textContent = 'Copy';
+          if (!searchHoverPanel.matches(':hover')) scheduleSearchHoverDismiss();
+        });
+        searchHoverPanel.addEventListener('mouseenter', () => { clearTimeout(searchHoverTimer); cancelSearchHoverDismiss(); });
+        searchHoverPanel.addEventListener('mouseleave', scheduleSearchHoverDismiss);
+        document.body.appendChild(searchHoverPanel);
+      }
+      const heading = searchHoverPanel.querySelector('strong');
+      heading.textContent = `${getNodeKind(node).label} · ${conv.title || 'Untitled'}`;
+      heading.title = heading.textContent;
+      const body = searchHoverPanel.querySelector('.search-hover-body');
+      const text = getNodeText(node) || '';
+      // Display sanitized Markdown as rendered content; copy format is independent.
+      body.innerHTML = safeMessageHtml(text);
+      if (query.length) highlightTextInElement(body, query);
+      searchHoverItem = item;
+      searchHoverNode = node;
+      searchHoverCopyGeneration++;
+      searchHoverPanel.querySelector('select').value = 'markdown';
+      searchHoverPanel.querySelector('.search-hover-copy button').textContent = 'Copy';
+      searchHoverPanel.hidden = false;
+      const rect = item.getBoundingClientRect(), side = document.getElementById('sidebar-left').getBoundingClientRect();
+      const left = Math.min(side.right + 8, Math.max(8, innerWidth - searchHoverPanel.offsetWidth - 8));
+      searchHoverPanel.style.left = left + 'px';
+      searchHoverPanel.style.top = Math.max(8, Math.min(rect.top, innerHeight - searchHoverPanel.offsetHeight - 8)) + 'px';
+      body.scrollTop = 0;
+      const mark = body.querySelector('mark.branch-search-hit');
+      if (mark) body.scrollTop = Math.max(0, mark.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight / 3);
+    }, 220);
+  });
+  item.addEventListener('mouseleave', () => { clearTimeout(searchHoverTimer); scheduleSearchHoverDismiss(); });
+  item.addEventListener('click', closeSearchHover);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSearchHover(); });
+window.addEventListener('resize', closeSearchHover);
 function runSearch(query) {
+  closeSearchHover();
   state.searchQuery = query;
   state.searchMatches.clear();
 
@@ -5751,14 +5954,15 @@ function runSearch(query) {
             ${dateStr ? `<span class="search-msg-date">${dateStr}</span>` : ''}
           </div>
           <div class="search-msg-breadcrumb">${escapeHtml(conv.title)}${breadcrumb ? ` <span class="search-crumb-sep">›</span> ${escapeHtml(breadcrumb)}` : ''}</div>
-          <div class="search-msg-preview">${highlightMatch(text, query)}</div>
-          <div class="search-msg-nav">Click to jump · node <span class="search-msg-nodeid">${escapeHtml(nodeId.slice(0,10))}</span></div>
+          <div class="search-msg-preview" dir="auto">${highlightMatch(text, query)}</div>
+          <div class="search-msg-nav">Hover to read · click to jump · node <span class="search-msg-nodeid">${escapeHtml(nodeId.slice(0,10))}</span></div>
         `;
         item.addEventListener('click', () => {
           if (conv.id !== state.activeConvId) loadConversation(conv.id, true);
           const jump = () => { selectNode(nodeId); scrollToNode(nodeId, true); };
           conv.id !== state.activeConvId ? setTimeout(jump, 150) : jump();
         });
+        bindSearchHover(item, conv, node, query);
         body.appendChild(item);
       });
 
@@ -5798,14 +6002,15 @@ function runSearch(query) {
           ${dateStr ? `<span class="search-msg-date">${dateStr}</span>` : ''}
         </div>
         <div class="search-msg-breadcrumb">${escapeHtml(conv.title)}${breadcrumb ? ` <span class="search-crumb-sep">›</span> ${escapeHtml(breadcrumb)}` : ''}</div>
-        <div class="search-msg-preview">${highlightMatch(text, query)}</div>
-        <div class="search-msg-nav">Click to jump · node <span class="search-msg-nodeid">${escapeHtml(nodeId.slice(0,10))}</span></div>
+        <div class="search-msg-preview" dir="auto">${highlightMatch(text, query)}</div>
+        <div class="search-msg-nav">Hover to read · click to jump · node <span class="search-msg-nodeid">${escapeHtml(nodeId.slice(0,10))}</span></div>
       `;
       item.addEventListener('click', () => {
         if (conv.id !== state.activeConvId) loadConversation(conv.id, true);
         const jump = () => { selectNode(nodeId); scrollToNode(nodeId, true); };
         conv.id !== state.activeConvId ? setTimeout(jump, 150) : jump();
       });
+      bindSearchHover(item, conv, node, query);
       resultsList.appendChild(item);
     });
   }
@@ -7049,7 +7254,7 @@ function updateTopbarTitle(title) {
   if (title) {
     document.title = title + ' — ChatGPT JSON Tree Viewer';
   } else {
-    document.title = 'ChatGPT JSON Tree Viewer v8.8.3';
+    document.title = 'ChatGPT JSON Tree Viewer v8.9.0';
   }
 }
 
@@ -7375,9 +7580,45 @@ function closeModal(id) {
   if (id === 'modal-load-mode' && !_pendingCommit) _cancelPendingFiles();
 }
 
-// Settings
+// Shared selected-node and branch popout defaults. Keep the existing storage key for saved preferences.
+const BRANCH_PRINT_KEY = 'mv-branch-print-v1';
+const BRANCH_VIEW_CHOICES = [['current','Current sidebar view'],['auto','Match sidebar Auto'],['rendered','Rendered'],['markdown','Markdown source'],['html','HTML source'],['json','JSON']];
+function branchPrintPrefs() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(BRANCH_PRINT_KEY) || '{}') || {}; } catch(e) {}
+  return { view: BRANCH_VIEW_CHOICES.some(([v]) => v === saved.view) ? saved.view : 'current', smartBreak: saved.smartBreak !== false };
+}
+function branchViewOptions(value) {
+  return BRANCH_VIEW_CHOICES.map(([v,label]) => `<option value="${v}"${v===value?' selected':''}>${label}</option>`).join('');
+}
+function saveBranchPrintPrefs(prefs) {
+  try { localStorage.setItem(BRANCH_PRINT_KEY, JSON.stringify(prefs)); } catch(e) {}
+  const view = document.getElementById('settings-print-view'), smart = document.getElementById('settings-smart-break');
+  if (view) view.value = prefs.view;
+  if (smart) smart.checked = prefs.smartBreak;
+}
+// Only clear storage keys owned by this viewer, never other apps on the same origin.
+function clearViewerBrowserData() {
+  if (!window.confirm('Delete ALL browser-saved Tree Viewer data?\n\nThis removes preferences, themes, privacy choices, stars, recent visits and popout settings. The viewer will reload with factory defaults and unload the current session. Original files and downloaded exports will not be deleted.\n\nClose any other viewer tabs and popouts first so they cannot save old preferences again.\n\nContinue?')) return;
+  const keys = ['mv-theme', 'mv-theme-before-custom', 'mv-custom-theme', 'mv-settings',
+    'mv-privacy-choice-v1', HISTORY_STORAGE_KEY, BRANCH_PRINT_KEY,
+    'pjv-pop-theme', 'pjv-pop-copy', 'pjv-pop-ts', 'pjv-pop-chk'];
+  // Prevent pending or beforeunload history writes from restoring deleted data.
+  clearTimeout(_historySaveTimer);
+  try {
+    keys.forEach(key => localStorage.removeItem(key));
+    if (keys.some(key => localStorage.getItem(key) !== null)) throw new Error('Storage not cleared');
+  } catch (err) {
+    window.alert('Could not clear all saved data. Some data may already have been removed. Check your browser storage permissions or clear this page’s site data manually.');
+    return;
+  }
+  state.settings.rememberHistory = false;
+  window.location.reload();
+}
+let activeSettingsTab = 'Messages & graph';
 function buildSettings() {
   const body = document.getElementById('settings-body');
+  const printPrefs = branchPrintPrefs();
   body.innerHTML = `
     <div class="setting-group">
       <h3>Node Visibility</h3>
@@ -7400,11 +7641,24 @@ function buildSettings() {
       </div>
       <div class="kind-choice-row" id="settings-kind-choices" role="group" aria-label="Choose visible message types">${kindChoiceMarkup()}</div>
       <div class="setting-row">
-        <div><div class="setting-label">Default message view</div><div class="setting-desc">Auto displays commands, logs, and tool results as literal Markdown source. Replies remain rendered. You can override either panel with its view buttons.</div></div>
+        <div><div class="setting-label">Default message view</div><div class="setting-desc">Auto displays commands, logs, and tool results as literal Markdown source. Assistant replies remain rendered; choose how user prompts display below. You can override either panel with its view buttons.</div></div>
         <select class="kind-default-select" id="settings-default-view" title="Choose how messages open by default: Auto, Rendered, or Markdown source">
           <option value="auto" ${state.settings.defaultViewMode === 'auto' ? 'selected' : ''}>Auto (recommended)</option>
           <option value="rendered" ${state.settings.defaultViewMode === 'rendered' ? 'selected' : ''}>Rendered</option>
           <option value="markdown" ${state.settings.defaultViewMode === 'markdown' ? 'selected' : ''}>Markdown source</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Message text alignment</div><div class="setting-desc">Default: Justified. Applies to message views, search previews, popouts and printing. Start and End follow the language direction. Fenced code keeps its original spacing.</div></div>
+        <select id="settings-message-align" class="kind-default-select" title="Choose alignment for message text in the sidebar, search, popouts and print">
+          ${MESSAGE_ALIGNMENTS.map(([key,label]) => `<option value="${key}" ${state.settings.messageAlignment === key ? 'selected' : ''}>${label}</option>`).join('')}
+        </select>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">User prompts in Auto</div><div class="setting-desc">Used in the right sidebar and all selected-node and branch popouts when matching Auto. Assistant replies stay rendered.</div></div>
+        <select id="settings-auto-user" class="kind-default-select" title="Choose the format of user prompts in Auto mode">
+          <option value="rendered" ${state.settings.autoUserView !== 'markdown' ? 'selected' : ''}>Rendered</option>
+          <option value="markdown" ${state.settings.autoUserView === 'markdown' ? 'selected' : ''}>Markdown source</option>
         </select>
       </div>
     </div>
@@ -7420,6 +7674,11 @@ function buildSettings() {
         <div><div class="setting-label">Privacy introduction</div>
           <div class="setting-desc">Review the first-run explanation and make a fresh choice.</div></div>
         <button class="topbar-btn" id="settings-review-privacy" title="Reopen the privacy introduction to review or change whether external message images load">Review</button>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Clear all browser-saved data</div>
+          <div class="setting-desc">Delete saved settings, themes, privacy choices, stars, visits and popout preferences. Reloads with defaults and unloads the current session. Original files and downloads are untouched. Close other viewer tabs and popouts first.</div></div>
+        <button type="button" class="topbar-btn" id="settings-clear-browser-data" style="color:var(--accent-red);border-color:var(--accent-red);flex-shrink:0" title="Permanently delete all viewer-owned browser storage and restart with factory defaults after confirmation">Clear all data</button>
       </div>
     </div>
     <div class="setting-group">
@@ -7465,6 +7724,14 @@ function buildSettings() {
     <div class="setting-group">
       <h3>Search</h3>
       <div class="setting-row">
+        <div><div class="setting-label">Preview dismiss delay (ms)</div><div class="setting-desc">Close the search preview after the pointer leaves the result or preview. Move into the preview to keep reading.</div></div>
+        <div class="setting-combo">
+          <input type="range" min="0" max="5000" step="1" value="${state.settings.searchHoverDismissMs}" data-range="searchHoverDismissMs" title="Time before closing a search hover preview after the pointer leaves (0–5000 ms)">
+          <input type="number" class="combo-num" min="0" max="5000" step="1" value="${state.settings.searchHoverDismissMs}" data-num="searchHoverDismissMs" title="Enter the search preview dismiss delay in milliseconds (0–5000)">
+          <span class="range-val" id="range-val-searchHoverDismissMs">${state.settings.searchHoverDismissMs}ms</span>
+        </div>
+      </div>
+      <div class="setting-row">
         <div><div class="setting-label">Search debounce</div><div class="setting-desc">Delay search until you stop typing</div></div>
         <div class="toggle${state.settings.searchDebounceEnabled ? ' on' : ''}" data-setting="searchDebounceEnabled" title="Wait until you stop typing before running the search"></div>
       </div>
@@ -7485,9 +7752,10 @@ function buildSettings() {
       </div>
       <div class="setting-row" id="setting-row-largeFileWarn" style="${state.settings.largeFileWarn === 0 ? 'opacity:0.4;pointer-events:none;' : ''}">
         <div><div class="setting-label">Warn threshold</div><div class="setting-desc">Warn when file exceeds this size</div></div>
-        <div class="setting-range">
-          <input type="range" min="50" max="1000" step="50" value="${state.settings.largeFileWarn || 300}" data-range="largeFileWarn" title="Warn before importing files larger than this size (MB)">
-          <span class="range-val" id="range-val-largeFileWarn">${state.settings.largeFileWarn > 0 ? state.settings.largeFileWarn + ' MB' : '300 MB'}</span>
+        <div class="setting-combo">
+          <input type="range" min="50" max="1000" step="50" value="${state.settings.largeFileWarn || state.settings._largeFileWarnSaved || 300}" data-range="largeFileWarn" title="Warn before importing files larger than this size (MB)">
+          <input type="number" class="combo-num" min="50" max="1000" step="50" value="${state.settings.largeFileWarn || state.settings._largeFileWarnSaved || 300}" data-num="largeFileWarn" title="Enter the large file warning threshold in megabytes (50–1000)">
+          <span class="range-val" id="range-val-largeFileWarn">${(state.settings.largeFileWarn || state.settings._largeFileWarnSaved || 300) + ' MB'}</span>
         </div>
       </div>
     </div>
@@ -7503,8 +7771,46 @@ function buildSettings() {
         </div>
       </div>
     </div>
+    <div class="setting-group">
+      <h3>Selected node &amp; branch popouts / printing</h3>
+      <div class="setting-row">
+        <div><div class="setting-label">Popout view</div><div class="setting-desc">Shared by PDF and regular popouts for Selected Node and Branch. Current sidebar view follows the corresponding tab; Match sidebar Auto uses the same per-message formatting rules.</div></div>
+        <select id="settings-print-view" class="kind-default-select" title="Choose the default view for selected-node and branch popouts, including PDF">${branchViewOptions(printPrefs.view)}</select>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Smart user-prompt page breaks</div><div class="setting-desc">When printing, start the next prompt on a new page only if the preceding assistant answer occupies at least about 55% of its final page. Short tails continue on the same page. Branch only; enabled by default.</div></div>
+        <input type="checkbox" id="settings-smart-break" ${printPrefs.smartBreak?'checked':''} title="Enable conditional assistant-to-user page breaks in both branch popouts">
+      </div>
+    </div>
   `;
-
+  const groups = [...body.querySelectorAll('.setting-group')];
+  const categories = {'Messages & graph':[0,1], 'Search & tooltips':[4,5], 'History & stars':[3], 'Privacy':[2], 'Files':[6], 'Printing & export':[7,8]};
+  const tabs = document.getElementById('settings-tabs');
+  tabs.replaceChildren();
+  function selectTab(name) {
+    activeSettingsTab = name;
+    groups.forEach((g,i) => g.hidden = !categories[name].includes(i));
+    [...tabs.children].forEach(b => b.setAttribute('aria-selected', String(b.textContent === name)));
+    body.scrollTop = 0;
+  }
+  Object.keys(categories).forEach(name => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+    b.title = 'Show ' + name.toLowerCase() + ' settings'; b.setAttribute('role','tab');
+    b.onclick = () => selectTab(name); tabs.appendChild(b);
+  });
+  selectTab(activeSettingsTab);
+  body.querySelector('#settings-print-view').onchange = e => saveBranchPrintPrefs({...branchPrintPrefs(),view:e.target.value});
+  body.querySelector('#settings-smart-break').onchange = e => saveBranchPrintPrefs({...branchPrintPrefs(),smartBreak:e.target.checked});
+  body.querySelector('#settings-message-align').onchange = e => {
+    state.settings.messageAlignment = validMessageAlignment(e.target.value);
+    document.documentElement.style.setProperty('--message-align', state.settings.messageAlignment);
+    localStorage.setItem('mv-settings', JSON.stringify(state.settings));
+  };
+  body.querySelector('#settings-auto-user').onchange = e => {
+    state.settings.autoUserView = e.target.value;
+    localStorage.setItem('mv-settings', JSON.stringify(state.settings));
+    applyViewMode(); if (state._branchPath) renderBranchContent();
+  };
   attachKindHandlers(body);
   body.querySelector('#settings-default-view')?.addEventListener('change', e => {
     state.settings.defaultViewMode = e.target.value;
@@ -7531,9 +7837,12 @@ function buildSettings() {
         const row = document.getElementById('setting-row-largeFileWarn');
         if (row) row.style.cssText = state.settings.largeFileWarn === 0 ? 'opacity:0.4;pointer-events:none;' : '';
         const rangeVal = document.getElementById('range-val-largeFileWarn');
-        if (rangeVal) rangeVal.textContent = (state.settings.largeFileWarn || 300) + ' MB';
+        const threshold = state.settings.largeFileWarn || state.settings._largeFileWarnSaved || 300;
+        if (rangeVal) rangeVal.textContent = threshold + ' MB';
         const slider = body.querySelector('input[data-range="largeFileWarn"]');
-        if (slider) slider.value = state.settings.largeFileWarn || 300;
+        const number = body.querySelector('input[data-num="largeFileWarn"]');
+        if (slider) slider.value = threshold;
+        if (number) number.value = threshold;
       } else if (key === 'searchDebounceEnabled') {
         state.settings.searchDebounceEnabled = !state.settings.searchDebounceEnabled;
         t.classList.toggle('on', state.settings.searchDebounceEnabled);
@@ -7586,14 +7895,14 @@ function buildSettings() {
       const min = parseInt(this.min);
       const max = parseInt(this.max);
       const step = parseInt(this.step);
-      if (isNaN(val)) val = state.settings[key] || 220;
-      val = Math.max(min, Math.min(max, Math.round(val / step) * step));
+      if (isNaN(val)) val = Number.isFinite(state.settings[key]) ? state.settings[key] : min;
+      val = Math.max(min, Math.min(max, min + Math.round((val - min) / step) * step));
       this.value = val;
       state.settings[key] = val;
       const slider = body.querySelector(`input[data-range="${key}"]`);
       if (slider) slider.value = val;
       const label = document.getElementById(`range-val-${key}`);
-      if (label) label.textContent = val + 'ms';
+      if (label) label.textContent = val + (key === 'largeFileWarn' ? ' MB' : 'ms');
       localStorage.setItem('mv-settings', JSON.stringify(state.settings));
     });
   });
@@ -7631,6 +7940,7 @@ function buildSettings() {
     closeModal('modal-settings');
     openPrivacyIntro();
   });
+  body.querySelector('#settings-clear-browser-data')?.addEventListener('click', clearViewerBrowserData);
   body.querySelector('#settings-save-session')?.addEventListener('click', saveSessionFile);
   body.querySelector('#settings-load-session')?.addEventListener('click', openSessionPicker);
 }
@@ -7638,14 +7948,16 @@ function buildSettings() {
 // Help content
 const helpTopics = [
   { id: 'overview', label: '🗂 Overview', content: `
-    <h2>ChatGPT JSON Tree Viewer v8.8.3</h2>
+    <h2>ChatGPT JSON Tree Viewer v8.9.0</h2>
     <p>A client-side conversation tree visualizer for AI chat exports. Load JSON files from any major AI platform and explore the branching structure of your conversations as an interactive node graph. <strong>Conversation files are processed in your browser</strong>; the viewer does not intentionally upload them. External libraries, fonts and message images may still make network requests. See <strong>Security &amp; Privacy</strong> for storage and network details.</p>
     <h3>ChatGPT message types</h3>
     <p>ChatGPT exports still use <code>mapping</code>, but newer records include <code>content.content_type</code>, <code>channel</code>, <code>recipient</code>, and the tool name in <code>author.name</code>. The graph center letters and message badges now identify <strong>Thinking</strong> (T), <strong>Thinking recap</strong> (R), <strong>Ran command</strong> (&gt;), <strong>Command output</strong> (O), <strong>Progress update</strong> (P) and <strong>Final answer</strong> (F) when those markers exist. Other tool calls and outputs have their own labels. Older exports without these markers still display as Assistant.</p>
     <p><strong>Work mode:</strong> Tool calls and progress messages show activity, but exported records do not reliably identify the whole conversation as Work mode. The viewer does not guess. Original JSON is unchanged and available in the JSON view.</p>
+    <h3>Settings tabs and popout printing</h3>
+    <p>Tools → Settings has six tabs in a vertical navigation column on the left: Messages &amp; graph, Search &amp; tooltips, History &amp; stars, Privacy, Files, and Printing &amp; export. Every settings slider has a synchronized numeric field beside it for direct entry. In Messages &amp; graph, choose how user prompts display in Auto (Rendered or Markdown source, the default); assistant replies remain rendered and technical records retain their automatic literal source display. Printing &amp; export sets the shared default view for all selected-node and branch popouts, including PDF. Current sidebar view follows the corresponding sidebar tab at opening; Match sidebar Auto uses the per-message rules. Smart page breaks (enabled by default) apply only to branches, since a selected node contains just one message. Changes in any popout are saved for the next opening.</p>
     <h3>Message-type filters and automatic source view</h3>
-    <p><strong>Tools → Settings → Message types &amp; default display</strong> lets you hide individual record types. The same choices are available directly on the <strong>graph's top-right Types menu</strong> and in the <strong>Branch → Types</strong> filter. <strong>All types</strong> shows every kind; <strong>Replies</strong> shows users, final answers and older unmarked assistant messages; <strong>Final only</strong> shows only explicitly final-marked replies. The individual type chips also begin with an <strong>All</strong> shortcut, including inside <strong>Branch → Customize message types</strong>; click it to restore every type. Filtering affects the graph, branch, search and branch copies/exports, but never deletes messages from the JSON. Filter choices persist in this browser.</p>
-    <p><strong>Auto view</strong> renders conversational text and thinking summaries normally, but shows command code, tool calls, logs and tool output as <em>literal Markdown/source text</em>. For example, a shell command beginning with <code>bash -lc</code> stays readable as code rather than being interpreted as Markdown. The Rendered, Markdown, HTML and JSON buttons still override Auto. The chosen default view is saved in Settings.</p>
+    <p><strong>Tools → Settings → Message types &amp; default display</strong> lets you hide individual record types. The same choices are available directly on the <strong>graph's top-right Types menu</strong> and in the <strong>Branch → Types</strong> filter. <strong>All types</strong> shows every kind; <strong>Replies</strong> (the default) shows users, final answers and older unmarked assistant messages; <strong>Final only</strong> shows only explicitly final-marked replies. The individual type chips also begin with an <strong>All</strong> shortcut, including inside <strong>Branch → Customize message types</strong>; click it to restore every type. Filtering affects the graph, branch, search and branch copies/exports, but never deletes messages from the JSON. Filter choices persist in this browser.</p>
+    <p><strong>Auto view</strong> shows user prompts as Markdown source by default and renders assistant replies and thinking summaries normally, but shows command code, tool calls, logs and tool output as <em>literal Markdown/source text</em>. For example, a shell command beginning with <code>bash -lc</code> stays readable as code rather than being interpreted as Markdown. The Rendered, Markdown, HTML and JSON buttons still override Auto. The chosen default view is saved in Settings.</p>
     <p>Colors distinguish categories: green for final answers, purple for thinking, amber for progress, orange for commands and cyan/blue for tool results. A bright pink ring still marks the selected graph node. Unknown records are labeled Data record or Assistant instead of being guessed as a final answer.</p>
     <h3>Supported Formats</h3>
     <table>
@@ -7751,6 +8063,7 @@ const helpTopics = [
       <li><strong>Click + drag</strong> on the background — pan the view</li>
       <li><strong>+ / − buttons</strong> (bottom-left) — zoom in/out by a fixed step</li>
       <li><strong>Fit button</strong> (bottom-left) — zoom and pan to fit all nodes in view</li>
+      <li><strong>Return to selected node</strong> (target icon beside Fit, bottom-left) — pan back to the currently selected visible message at 140% zoom, even after zooming very far in or out. The selection and node positions are unchanged. Disabled when no selected node is visible in the graph.</li>
       <li><strong>Reset button</strong> (top bar) — click to run <em>Reset All</em> (nodes + view). A confirmation dialog appears before moving any nodes. Click the <strong>▾</strong> arrow for three options:
         <ul>
           <li><strong>Reset All</strong> — animates all nodes back to their original calculated positions, then fits the viewport. Requires confirmation.</li>
@@ -7862,12 +8175,13 @@ const helpTopics = [
     <ul>
       <li><strong>Copy (clipboard icon)</strong> — copies content in the current view mode to clipboard. Flashes green on success</li>
       <li><strong>Export (download icon)</strong> — downloads a file in the format matching the active view mode</li>
-      <li><strong>Pop-out (external link icon)</strong> — opens this message in a new browser tab using the same layout and settings bar as the Branch pop-out: conversation title as the heading, with the role, model and timestamp underneath</li>
-      <li><strong>PDF</strong> — opens a clean print-ready window with proper typography and 8.5×11 letter page layout. Respects the active view mode (Rendered/Markdown/HTML/JSON) and any active filters. The browser print dialog opens automatically — choose <em>Save as PDF</em> to save the file.</li>
+      <li><strong>Pop-out (external link icon)</strong> — opens this message in a new browser tab using the same layout and settings bar as the Branch pop-out: conversation title as the heading, with the role, model and timestamp underneath. The View selector shares Settings → Printing &amp; export defaults with Branch, including Current sidebar view and Match sidebar Auto. Click Print / Save as PDF to open the native print dialog. Theme and copy controls are not printed.</li>
+      <li><strong>PDF</strong> — opens the selected message in a continuous print-ready document with US Letter and half-inch margins. Review or change the shared View option first, then click Print / Save as PDF or press Ctrl+P (Cmd+P on Mac). The browser handles pagination; long messages flow across pages, and screen controls are excluded. Smart user-prompt breaks apply only to Branch.</li>
       <li><strong>M</strong> — toggles the metadata bar below the content (shows timestamp, model, parent node ID, child count)</li>
       <li><strong>☆ / ★</strong> — stars the current message (or removes its star). Starred messages appear in the Recent tab and show a small gold star on the graph</li>
       <li><strong>H</strong> — toggles search term highlighting. When on (teal), every occurrence of the active search query is highlighted in yellow within the content. Synced with the Branch panel's H button</li>
     </ul>
+    <p>Message text wraps at natural word boundaries and is justified by default, including source views. Long unbroken tokens can be scrolled horizontally. Settings → Messages &amp; graph → Message text alignment changes the display across the viewer and newly opened popouts. Prose detects direction automatically, while literal HTML/JSON and fenced code retain left-to-right direction.</p>
     <h3>Search Highlighting</h3>
     <p>When a global search is active and H is enabled, matched text is highlighted in yellow in the Rendered and Markdown views. The highlight updates instantly as you change the search query.</p>
   `},
@@ -7875,7 +8189,7 @@ const helpTopics = [
     <h2>Branch View Panel</h2>
     <p>The Branch tab shows a <strong>single continuous conversation path</strong>, in chronological order, as a scrollable list. The currently selected message has a pink border.</p>
     <h3>Path: To selected / To latest reply</h3>
-    <p><strong>To selected</strong> (default) ends the thread at the message you clicked. Choose <strong>To latest reply</strong> to keep going through that message's descendants to the most recent final message on that branch. If several alternative replies fork below it, the viewer follows the newest ending — it doesn't combine separate forks into a fake thread. If your selected message has no later replies, both options show the same path.</p>
+    <p><strong>To latest reply</strong> (default) continues through the selected message's descendants to the most recent final message on that branch. Choose <strong>To selected</strong> to end the thread at the message you clicked. If several alternative replies fork below it, the viewer follows the newest ending — it doesn't combine separate forks into a fake thread. If your selected message has no later replies, both options show the same path.</p>
     <p>The Branch Index, copy, export, pop-out and PDF features use the longer path when this option is selected. On the graph, the route leading to your selection is cyan, the route after it is lime, and other forks are quieter.</p>
     <h3>Message Cards</h3>
     <p>Each message is displayed as a card with a colored background. Basic role colors apply to older records; specific ChatGPT message kinds get their own accents:</p>
@@ -7901,7 +8215,7 @@ const helpTopics = [
       <li>Stats update to show e.g. <em>3/8 shown</em></li>
     </ul>
     <h4>2. Types and Customize message types</h4>
-    <p>Use <strong>All types</strong>, <strong>Replies</strong> or <strong>Final only</strong> for quick presets. Expand <strong>Customize message types</strong> to select individual colored kinds (including Thinking, Final answer, Ran command and Command output). The first chip inside this section is <strong>All</strong>, which restores all 15 kinds with one click. The count shows how many are enabled. These selections stay in sync with <strong>Graph → Types</strong> and <strong>Tools → Settings → Message types</strong>.</p>
+    <p>Use <strong>All types</strong>, <strong>Replies</strong> or <strong>Final only</strong> for quick presets. The customizer starts collapsed. Expand <strong>Customize message types</strong> to select individual colored kinds (including Thinking, Final answer, Ran command and Command output). The first chip inside this section is <strong>All</strong>, which restores all 15 kinds with one click. The count shows how many are enabled. These selections stay in sync with <strong>Graph → Types</strong> and <strong>Tools → Settings → Message types</strong>.</p>
     <h4>3. Search bar</h4>
     <ul>
       <li>Type to filter messages in real time — non-matching messages are hidden completely</li>
@@ -7925,8 +8239,8 @@ const helpTopics = [
         Markdown → <code>.md</code> with <code>---</code> separators<br>
         HTML → raw rendered HTML per message<br>
         JSON → structured <code>.json</code> array</li>
-      <li><strong>Pop-out</strong> — opens the full thread in a new browser tab with role-colored shading, timestamps, per-message Copy controls, and a settings bar at the top: theme (Main app / Light / Dark / System), per-message copy mode (dropdown, rendered, HTML, MD, or plain text only), timestamp toggle, and optional checkboxes for bulk-copying selected messages. The role / timestamp / Copy row stays pinned to the top of each message card while you scroll, then hands off to the next message.</li>
-      <li><strong>PDF</strong> — opens the visible branch as a continuous document. Use Ctrl+P (Cmd+P on Mac) for the browser’s native print dialog. On US Letter, default CSS print margins are 0.5 inches on all four sides; the browser handles pagination.</li>
+      <li><strong>Pop-out</strong> — opens the full thread in a new browser tab with role-colored shading, timestamps, per-message Copy controls, and a settings bar at the top: theme (Main app / Light / Dark / System), per-message copy mode (dropdown, rendered, HTML, MD, or plain text only), timestamp toggle, and optional checkboxes for bulk-copying selected messages. Click <strong>Print / Save as PDF</strong> to open the browser’s native print dialog using the current view and smart page-break setting; the button itself is not printed. The role / timestamp / Copy row stays pinned to the top of each message card while you scroll, then hands off to the next message.</li>
+      <li><strong>PDF</strong> — opens the visible branch as a continuous document. Use Ctrl+P (Cmd+P on Mac) for the browser’s native print dialog. On US Letter, default CSS print margins are 0.5 inches on all four sides; the browser handles pagination. Both PDF and regular branch popouts have a <strong>View</strong> selector (including Match sidebar Auto) and <strong>Smart page breaks</strong> (enabled by default). Smart breaks use the estimated printed layout to start the next user prompt on a new page only when the previous assistant message occupies roughly 55% or more of its final page; short trailing fragments do not force a break. Browser print settings may affect the estimate. Both popouts hide screen controls when printing.</li>
       <li><strong>GPT↓</strong> — downloads the current conversation as an OpenAI-compatible <code>conversations.json</code> file (single conversation)</li>
       <li><strong>H</strong> — toggles search highlighting (synced with the Selected Node panel)</li>
     </ul>
@@ -7941,7 +8255,7 @@ const helpTopics = [
       <li><strong>All</strong> — searches all loaded conversations simultaneously</li>
     </ul>
     <h3>Role Filters</h3>
-    <p>The <strong>Show:</strong> row above the results has <strong>User / Assistant / System / Other</strong> buttons plus <strong>All</strong>. Click a role to include or exclude it from the search; clicking <strong>All</strong> enables every role. At least one role always stays enabled, and the search re-runs immediately when you toggle one.</p>
+    <p>The <strong>Show:</strong> row above the results has <strong>User / Assistant / System / Other</strong> buttons plus <strong>All</strong> and <strong>None</strong>. Click a role to include or exclude it; <strong>None</strong> clears every role selection so you can start fresh, and <strong>All</strong> enables every role. The search re-runs immediately. These shortcuts do not change the shared message-type filters.</p>
     <h3>Shared Message-Type Filters</h3>
     <p>Search also respects the <strong>15 message-type choices</strong> configured through <strong>Graph → Types</strong>, <strong>Branch → Customize message types</strong> or <strong>Tools → Settings</strong>. For example, <strong>Final only</strong> excludes Thinking and command records from results. The <strong>All</strong> chip inside any individual type list restores every category. This changes only which results are shown; no imported text is deleted.</p>
     <h3>Search Results Panel</h3>
@@ -7954,6 +8268,7 @@ const helpTopics = [
       <li><strong>Preview snippet</strong> — surrounding context with the match highlighted in yellow</li>
       <li><strong>Node ID</strong> — shown on hover alongside a "Click to jump" hint</li>
     </ul>
+    <p><strong>Hover preview:</strong> hover a message result for the full rendered Markdown in a separate scrollable panel. Search matches in the visible text are highlighted; the copy format is independent of the rendered preview. Move into the preview to scroll or select text, or close it with × or Escape without navigating. After leaving the result or preview, it closes automatically after 300 ms by default; adjust the delay in Tools → Settings → Search &amp; tooltips. Hover another result to replace it. The Copy menu defaults to Markdown source and can also copy formatted rich text (Rendered), sanitized HTML code, or the complete node JSON. Copy always includes the entire message, not just the visible snippet; if rich clipboard access fails, Markdown is copied instead. Works in Current and All scopes.</p>
     <h3>Clicking a Result</h3>
     <p>Clicking any result card:</p>
     <ul>
@@ -7992,7 +8307,7 @@ const helpTopics = [
           <li><strong>JSON</strong> → <code>.json</code> array of <code>{id, role, content, create_time, model}</code> objects</li>
         </ul>
       </li>
-      <li><strong>Pop-out</strong> — opens in a new tab with role-colored shading, timestamp headers, and a per-message Copy button that always matches the active view. The role / timestamp / Copy row sticks to the top of each message card while you scroll, then hands off to the next message; printing returns it to the normal flow. A settings bar at the top controls the popout theme (Main app / Light / Dark / System), the view mode (Auto / Rendered / Markdown / HTML / JSON — switchable in place, no need to re-open the popout), the rendered-mode copy style (full dropdown, or a single one-click Rendered / HTML / MD / JSON / Plain text button), timestamp visibility, and checkboxes for bulk-copying the selected messages</li>
+      <li><strong>Pop-out</strong> — opens in a new tab with role-colored shading, timestamp headers, and a per-message Copy button that always matches the active view. The role / timestamp / Copy row sticks to the top of each message card while you scroll, then hands off to the next message; printing returns it to the normal flow. A settings bar at the top controls the popout theme (Main app / Light / Dark / System), the view mode (Auto / Rendered / Markdown / HTML / JSON — switchable in place, no need to re-open the popout), the rendered-mode copy style (full dropdown, or a single one-click Rendered / HTML / MD / JSON / Plain text button), timestamp visibility, and checkboxes for bulk-copying the selected messages. The <strong>Print / Save as PDF</strong> button opens the native browser print dialog and is hidden in printed output.</li>
       <li><strong>GPT↓</strong> — downloads the current conversation as a single-item OpenAI <code>conversations.json</code> array</li>
     </ul>
     <h3>Project Export (Top Bar)</h3>
@@ -8025,6 +8340,7 @@ const helpTopics = [
       <li>Close opencode first so recent sessions are checkpointed into the file, otherwise recent sessions may be missing.</li>
     </ul>
     <h3>Node Visibility</h3>
+    <p>On a fresh browser profile, System and Other nodes are hidden, the Replies preset is selected, and user prompts in Auto use Markdown source. Recent visits and browser history persistence are off; search debounce is 300 ms. Existing saved settings take precedence over these defaults.</p>
     <ul>
       <li><strong>Show System Nodes</strong> — when off, gray dashed system prompt nodes are hidden from the graph entirely (their children are still rendered)</li>
       <li><strong>Show Other Nodes</strong> — when off, purple unknown-role nodes are hidden</li>
@@ -8032,6 +8348,7 @@ const helpTopics = [
     <h3>Message types &amp; default display</h3>
     <ul>
       <li><strong>Message type filters</strong> — toggle individual record kinds; the choices are saved and shared by the map, Branch tab and message search. Graph Types, Branch and Settings offer <strong>All types / Replies / Final only</strong> presets. The individual chip list also includes a leading <strong>All</strong> shortcut to restore all 15 types. The graph button shows how many types are enabled; expand it to toggle colored types without leaving the map. Broad role filters (U/A/S/?) remain separate.</li>
+      <li><strong>Message text alignment</strong> — Justified by default; choose Start, End, Left, Center or Right. Start and End follow text direction automatically. Applies to Selected Node, Branch, search previews, new popouts and print. Fenced code preserves spacing; long tokens scroll horizontally on screen and may extend beyond print margins.</li>
       <li><strong>Default message view</strong> — Auto (recommended) shows commands and tool output as literal text; regular replies as rendered Markdown. Use a view-mode button for a temporary override.</li>
     </ul>
     <h3>Security &amp; Privacy</h3>
@@ -8039,6 +8356,7 @@ const helpTopics = [
       <li><strong>First-run privacy introduction</strong> — appears once in each browser (or again after clearing this page's browser data). The viewer keeps external images blocked unless you choose to allow them.</li>
       <li><strong>Load external images in messages</strong> — change this choice later without reopening the introduction. Loading external images contacts image hosts and may expose your IP address.</li>
       <li><strong>Privacy introduction / Review</strong> — show the first-run explanation again whenever you want, without restarting the viewer.</li>
+      <li><strong>Clear all browser-saved data</strong> — in Settings → Privacy, delete all viewer-owned saved preferences, themes, privacy choices, history and popout settings, then reload with factory defaults. Confirm first; the current session is unloaded, but original and downloaded files are untouched. Close other viewer tabs and popouts before clearing. The privacy introduction appears again.</li>
     </ul>
     <h3>History &amp; Stars</h3>
     <ul>
@@ -8049,6 +8367,7 @@ const helpTopics = [
     </ul>
     <h3>Tooltips</h3>
     <ul>
+      <li><strong>Search debounce delay</strong> — defaults to 300 ms; adjust in Search &amp; tooltips.</li>
       <li><strong>Show Tooltips</strong> — when on, hovering a node shows a popup with the role label and first ~200 characters of the message content</li>
       <li><strong>Tooltip Delay</strong> — slider from 500ms to 10,000ms controlling how long you must hover before the tooltip appears. Drag the slider and the value updates live</li>
     </ul>
@@ -8248,7 +8567,7 @@ const helpTopics = [
 
     <h3>What can I control?</h3>
     <p>A short privacy introduction appears <strong>once per browser</strong> the first time you launch this version. External images stay blocked unless you choose to allow them. It does not interrupt every reload. Go to <strong>Settings &rarr; Security &amp; Privacy</strong> to change the choice at any time or select <strong>Review</strong> to reopen the explanation.</p>
-    <p>Go to <strong>Settings &rarr; History &amp; Stars</strong> to turn off <strong>Remember in this browser</strong> and remove saved history. You can also clear this page's browser data to erase saved preferences and history.</p>
+    <p>Go to <strong>Settings &rarr; History &amp; Stars</strong> to turn off <strong>Remember in this browser</strong> and remove saved history. Use <strong>Settings → Privacy → Clear all data</strong> to delete all viewer-owned browser storage and restart with defaults. Close other viewer tabs and popouts first. This does not delete original files, downloaded exports, unrelated storage or the browser's general cache.</p>
     <p>For fewer internet requests, use the viewer offline <em>after</em> its required libraries have been cached. Images and fonts from other sites may not load offline; importing a new <code>.db</code> file also needs the SQLite helper to be cached.</p>
 
     <h3>Is it protected?</h3>
@@ -9255,14 +9574,17 @@ function getParentPalette() {
 
 function popoutBodyFor(m, mode) {
   if (mode === 'auto') mode = m.autoRaw ? 'markdown' : 'rendered';
-  if (mode === 'rendered') return `<div class="msg-body">${m.html || ''}</div>`;
+  if (mode === 'rendered') return `<div class="msg-body" dir="auto">${m.html || ''}</div>`;
   const raw = mode === 'markdown' ? (m.md || '') : mode === 'html' ? (m.html || '') : (m.json || '');
-  return `<pre class="msg-body">${escapeHtml(raw)}</pre>`;
+  return `<pre class="msg-body${mode === 'markdown' ? ' message-markdown' : ''}" dir="${mode === 'markdown' ? 'auto' : 'ltr'}">${escapeHtml(raw)}</pre>`;
 }
 
 // opt: { title, meta, mode, multi, asTab, messages:[{role, ts, md, html, json}], fullMd, fullHtml, fullJson }
 function openPopoutPage(opt) {
   const { title, meta, mode, multi, asTab, messages, fullMd, fullHtml, fullJson } = opt;
+  const pdf = !!opt.pdf;
+  const printPrefs = branchPrintPrefs();
+  const initialMode = printPrefs.view !== 'current' ? printPrefs.view : mode;
   const pal = getParentPalette();
   const w = asTab ? window.open('', '_blank') : window.open('', '_blank', 'width=860,height=700');
   if (!w) return;
@@ -9273,19 +9595,19 @@ function openPopoutPage(opt) {
     const s = clr ? { ...base, label:clr, border:clr } : base;
     const ts = m.ts ? `<span class="msg-date">${escapeHtml(m.ts)}</span>` : '';
     const chk = multi ? `<label class="chk-wrap" title="Select for bulk copy"><input type="checkbox" class="msg-check" data-i="${i}"></label>` : '';
-    return `<div class="msg-wrap" data-i="${i}" style="background:${s.bg};border-left-color:${s.border};--role-tint:${s.bg}">
+    return `<div class="msg-wrap" data-i="${i}" data-role="${escapeHtml(m.role)}" data-kind="${escapeHtml(m.kind || m.role)}" style="background:${s.bg};border-left-color:${s.border};--role-tint:${s.bg}">
       <div class="msg-head">
         ${chk}
         <span class="msg-role" style="color:${s.label}" title="${escapeHtml(m.label || m.role)}">${escapeHtml(m.label || m.role)}</span>
         ${ts}
         <span class="msg-copy"></span>
       </div>
-      <div class="msg-slot">${popoutBodyFor(m, mode)}</div>
+      <div class="msg-slot">${popoutBodyFor(m, initialMode)}</div>
     </div>`;
   }).join('');
 
   const payload = JSON.stringify({
-    mode,
+    mode: initialMode, sidebarMode: mode, multi: !!multi, pdf, printPrefs,
     msgs: messages.map(m => ({ role: m.role, label: m.label || m.role, kind:m.kind || '', autoRaw:!!m.autoRaw, ts: m.ts || '', md: m.md || '', html: m.html || '', json: m.json || '' })),
     fullMd: fullMd || messages.map(m => '[' + (m.label || m.role).toUpperCase() + ']\n' + (m.md || '')).join('\n\n---\n\n'),
     fullHtml: fullHtml || messages.map(m => '<!-- [' + (m.label || m.role).toUpperCase() + '] -->\n' + (m.html || '')).join('\n\n'),
@@ -9293,6 +9615,16 @@ function openPopoutPage(opt) {
   }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const themeScheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
+  const printRules = `body{padding:0!important;max-width:none!important;margin:0!important;background:#fff!important;color:#111!important;--text:#111;--text2:#222;--muted:#555;--panel2:#f5f5f5;--border:#ccc;--accent:#087c68;color-scheme:light;}
+    .settings-bar,.divider,.bulk-bar,.copy-bar,.msg-copy,.chk-wrap,.code-copy-btn{display:none!important}
+    .msg-head{position:static!important;margin:0 0 8px!important;padding:0!important;min-height:0!important;background:none!important;border-bottom:0!important;border-radius:0!important;break-after:avoid}
+    .msg-wrap{break-inside:auto;padding:10px 12px!important;margin-bottom:8px!important}
+    .msg-body{overflow:visible}
+    .msg-body pre,pre.msg-body{white-space:pre-wrap;overflow:visible;overflow-wrap:normal}
+    .msg-body img{max-width:100%;height:auto}
+    .msg-body h1,.msg-body h2,.msg-body h3{break-after:avoid}
+    .smart-page-break{break-before:page;page-break-before:always}`;
+  const measureRules = printRules.replace(/(^|[{}])\s*([^{}]+)\{/g, (all,sep,selectors) => sep + selectors.split(',').map(sel => sel.trim()==='body'?'body.print-measure':'body.print-measure '+sel.trim()).join(',')+'{');
   w.document.write(`<!DOCTYPE html><html data-theme="main" style="--m-bg:${pal['--bg-primary'] || '#f5f6fc'};--m-panel:${pal['--bg-secondary'] || '#eef0f8'};--m-panel2:${pal['--bg-tertiary'] || '#e8eaf2'};--m-border:${pal['--border-color'] || '#c8cce0'};--m-text:${pal['--text-primary'] || '#1a1d2e'};--m-text2:${pal['--text-secondary'] || '#2a2d3e'};--m-muted:${pal['--text-muted'] || '#6b7280'};--m-accent:${pal['--accent-teal'] || '#00c49a'};--m-scheme:${themeScheme}"><head>
 <meta charset="UTF-8">
 <title>${escapeHtml(title)}</title>
@@ -9329,6 +9661,9 @@ function openPopoutPage(opt) {
   .settings-bar select{background:var(--panel2);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:3px 6px;font-size:12px;font-family:inherit;cursor:pointer}
   .settings-bar select:hover,.msg-copy select:hover{background:var(--panel)}
   .settings-bar input[type="checkbox"]{accent-color:var(--accent);cursor:pointer}
+  .settings-bar .print-btn{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:6px 11px;font-family:inherit;font-size:12px;font-weight:600;color:var(--text);background:var(--panel2);border:1px solid var(--accent);border-radius:5px;cursor:pointer}
+  .settings-bar .print-btn:hover{background:var(--panel)}
+  .settings-bar .print-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .divider{border:none;border-top:1px solid var(--border);margin:14px 0}
   .bulk-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .copy-btn{padding:4px 10px;font-size:11px;background:var(--panel2);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-family:inherit;color:var(--muted);transition:background .12s}
@@ -9346,34 +9681,49 @@ function openPopoutPage(opt) {
   .msg-copy{margin-left:auto;display:flex;gap:6px;align-items:center}
   .msg-copy select{padding:2px 6px;font-size:11px;background:var(--panel2);border:1px solid var(--border);border-radius:4px;cursor:pointer;font-family:inherit;color:var(--muted)}
   .msg-copy .copy-btn{padding:2px 8px;font-size:11px}
+  .msg-body{max-width:100%;overflow-x:auto;text-align:${validMessageAlignment(state.settings.messageAlignment)};word-break:normal;overflow-wrap:normal;hyphens:none}
+  .msg-body.message-markdown{unicode-bidi:plaintext}
+  .msg-body :is(p,h1,h2,h3,h4,h5,h6,li,td,th,blockquote){text-align:inherit}
+  .msg-body pre{text-align:left;direction:ltr;unicode-bidi:isolate;white-space:pre-wrap;hyphens:none}
   .msg-body p{margin-bottom:10px;color:var(--text2)} .msg-body p:last-child{margin-bottom:0}
   .msg-body h1,.msg-body h2,.msg-body h3{font-weight:600;margin:14px 0 6px;color:var(--text)}
-  .msg-body ul,.msg-body ol{margin:6px 0 6px 18px;color:var(--text2)} .msg-body li{margin-bottom:3px}
+  .msg-body ul,.msg-body ol{margin:6px 0;margin-inline-start:18px;color:var(--text2)} .msg-body li{margin-bottom:3px}
   .msg-body pre{background:var(--panel2);padding:12px;border-radius:6px;overflow-x:auto;margin:8px 0;color:var(--text)}
   pre.msg-body{white-space:pre-wrap;font-size:13px;font-family:'JetBrains Mono',monospace;background:var(--panel2);padding:12px;border-radius:6px;overflow-x:auto;margin:8px 0;color:var(--text)}
   .msg-body code{font-family:'JetBrains Mono',monospace;font-size:12.5px}
   .msg-body pre code{background:none;padding:0}
   .msg-body :not(pre)>code{background:var(--panel2);padding:2px 5px;border-radius:3px;font-size:12px}
-  .msg-body blockquote{border-left:3px solid var(--accent);padding-left:12px;color:var(--muted);font-style:italic;margin:8px 0}
+  .msg-body blockquote{border-inline-start:3px solid var(--accent);padding-inline-start:12px;color:var(--muted);font-style:italic;margin:8px 0}
   .msg-body table{border-collapse:collapse;width:100%;margin:8px 0}
   .msg-body td,.msg-body th{padding:6px 10px;border:1px solid var(--border);font-size:13px;color:var(--text2)}
   .msg-body th{background:var(--panel2);font-weight:600}
   .msg-body a{color:var(--accent)}
-  @media print{
-    body{padding:0;max-width:none}
-    .msg-head{position:static;margin:0 0 8px;padding:0;min-height:0;background:none;border-bottom:0;border-radius:0}
-    .msg-wrap{break-inside:avoid;padding:10px 12px}
-  }
+  .bulk-bar[hidden]{display:none}
+  body.pdf-branch{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:Georgia,'Times New Roman',serif;font-size:11pt;line-height:1.6;background:white;color:#111;--text:#111;--text2:#111;--muted:#555;--panel:#f5f5f5;--panel2:#eee;--border:#ddd;--accent:#087c68;max-width:none;padding:0}
+  body.pdf-branch .settings-bar{margin:8px 12px;font-family:system-ui,sans-serif}
+  body.pdf-branch .msg-wrap{padding:10pt 12pt;margin-bottom:0;border-radius:4pt}
+  body.pdf-branch .msg-head{position:static;margin:0 0 4pt;padding:0;min-height:0;background:none;border:none}
+  body.pdf-branch .msg-role{font-size:8pt}
+  body.pdf-branch .msg-body pre,body.pdf-branch pre.msg-body{font:9pt/1.6 'Courier New',monospace;white-space:pre-wrap;overflow-wrap:normal}
+  body.pdf-branch .msg-body p{margin-bottom:6pt}
+  body.pdf-branch .msg-body p:last-child{margin-bottom:0}
+  body.pdf-branch .msg-copy,body.pdf-branch .copy-bar,body.pdf-branch .bulk-bar,body.pdf-branch .divider,body.pdf-branch .chk-wrap,body.pdf-branch .non-pdf,body.pdf-branch .meta,body.pdf-branch > h1{display:none!important}
+  @page{size:letter portrait;margin:0.5in}
+  @media print{${printRules}}
+  ${measureRules}
+  body.print-measure{width:7.5in!important;}
 </style></head>
-<body>
+<body class="${pdf?'pdf-branch':''}">
   <h1>${escapeHtml(title)}</h1>
-  <div class="meta"><span id="meta-view">view: ${escapeHtml(mode)}</span>${meta ? ' · ' + escapeHtml(meta) : ''}</div>
+  <div class="meta"><span id="meta-view">view: ${escapeHtml(initialMode)}</span>${meta ? ' · ' + escapeHtml(meta) : ''}</div>
   <div class="settings-bar">
-    <label title="Popout color scheme — Main follows the app's current theme">Theme <select id="theme-sel"><option value="main">Main (app)</option><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
-    <label title="Switch between Rendered, Markdown, HTML and JSON right here — no need to re-open the popout">View <select id="view-sel"><option value="auto">Auto</option><option value="rendered">Rendered</option><option value="markdown">Markdown</option><option value="html">HTML</option><option value="json">JSON</option></select></label>
-    <label id="copy-sel-wrap" title="Choose how the per-message Copy buttons behave (applies in Rendered view)">Copy <select id="copy-sel"><option value="dropdown">Dropdown (all options)</option><option value="seen">Rendered only</option><option value="html">HTML only</option><option value="md">MD only</option><option value="json">JSON only</option><option value="text">Plain text only</option></select></label>
-    <label title="Show or hide each message's timestamp"><input type="checkbox" id="ts-tgl" checked> Timestamps</label>
-    ${multi ? `<label title="Show a checkbox on every message so you can copy several at once"><input type="checkbox" id="chk-tgl"> Select messages</label>` : ''}
+    <label class="non-pdf" title="Popout color scheme — Main follows the app's current theme">Theme <select id="theme-sel"><option value="main">Main (app)</option><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
+    <label title="Follow the sidebar view, match Auto formatting, or choose a specific format without reopening the popout">View <select id="view-sel" title="Choose how messages display in this popout and when printed">${branchViewOptions(printPrefs.view)}</select></label>
+    <label class="non-pdf" id="copy-sel-wrap" title="Choose how the per-message Copy buttons behave (applies in Rendered view)">Copy <select id="copy-sel"><option value="dropdown">Dropdown (all options)</option><option value="seen">Rendered only</option><option value="html">HTML only</option><option value="md">MD only</option><option value="json">JSON only</option><option value="text">Plain text only</option></select></label>
+    <label class="non-pdf" title="Show or hide each message's timestamp"><input type="checkbox" id="ts-tgl" checked> Timestamps</label>
+    ${multi ? `<label class="non-pdf" title="Show a checkbox on every message so you can copy several at once"><input type="checkbox" id="chk-tgl"> Select messages</label>` : ''}
+    ${multi ? `<label title="Start the next user prompt on a new printed page only if the assistant occupies most of the preceding page"><input type="checkbox" id="smart-break" title="Enable smart assistant-to-user page breaks" ${printPrefs.smartBreak?'checked':''}> Smart page breaks</label>` : ''}
+    ${(!pdf || !multi) ? `<button type="button" class="print-btn" id="print-branch" title="Open the browser print dialog to print this ${multi?'branch':'message'} or save it as a PDF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg> Print / Save as PDF</button>` : ''}
   </div>
   ${multi ? `
   <hr class="divider">
@@ -9394,6 +9744,51 @@ function openPopoutPage(opt) {
       function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
       function load(k,d){try{var v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}
       var viewMode=DATA.mode||'rendered';
+      var prefView=DATA.printPrefs.view;
+      var smartBreak=document.getElementById('smart-break');
+      function savePrintPrefs(){
+        // A single node has no prompt transition. Preserve the branch-only preference.
+        var previous=DATA.printPrefs;
+        try{previous=JSON.parse(load('mv-branch-print-v1','null'))||previous;}catch(e){}
+        var prefs={view:prefView,smartBreak:smartBreak?smartBreak.checked:previous.smartBreak!==false};
+        DATA.printPrefs=prefs;
+        try{if(window.opener&&typeof window.opener.saveBranchPrintPrefs==='function'){window.opener.saveBranchPrintPrefs(prefs);return;}}catch(e){}
+        save('mv-branch-print-v1',JSON.stringify(prefs));
+      }
+      if(smartBreak)smartBreak.onchange=savePrintPrefs;
+      // Measure using the same Letter width and styles as native print. Track only
+      // the final-page portion of the previous assistant message, not its total length.
+      function clearPrintBreaks(){document.querySelectorAll('.smart-page-break').forEach(function(el){el.classList.remove('smart-page-break')});}
+      function preparePrint(){
+        clearPrintBreaks();
+        if(!smartBreak||!smartBreak.checked)return;
+        document.body.classList.add('print-measure');
+        try{
+          var cards=Array.from(document.querySelectorAll('#content > .msg-wrap'));
+          var pageHeight=10*96, origin=document.body.getBoundingClientRect().top;
+          var shift=0, previous=null;
+          cards.forEach(function(card){
+            var rect=card.getBoundingClientRect();
+            if(card.dataset.role==='user'&&previous&&previous.answer){
+              var end=previous.bottom+shift;
+              var pageStart=Math.floor(Math.max(0,end-0.5)/pageHeight)*pageHeight;
+              var tail=end-Math.max(pageStart,previous.top+shift);
+              var nextTop=rect.top-origin+shift;
+              var nextPage=Math.ceil(end/pageHeight)*pageHeight;
+              // Do not create a second break if the next card already begins on the next page.
+              if(tail>pageHeight*0.55&&nextTop<nextPage-2&&nextPage-end>12){
+                card.classList.add('smart-page-break');
+                shift+=Math.max(0,nextPage-nextTop);
+              }
+            }
+            previous={answer:card.dataset.role==='assistant'&&['assistant','final'].includes(card.dataset.kind),top:rect.top-origin,bottom:rect.bottom-origin};
+          });
+        }finally{document.body.classList.remove('print-measure');}
+      }
+      window.addEventListener('beforeprint',preparePrint);
+      window.addEventListener('afterprint',clearPrintBreaks);
+      var printBtn=document.getElementById('print-branch');
+      if(printBtn)printBtn.onclick=function(){window.print();};
       var MODE_LABELS={auto:'Auto',rendered:'Rendered',markdown:'Markdown',html:'HTML',json:'JSON'};
       function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
       var themeSel=document.getElementById('theme-sel');
@@ -9401,7 +9796,7 @@ function openPopoutPage(opt) {
       themeSel.value=load(THEME_KEY,'main');setTheme(themeSel.value);
       themeSel.onchange=function(){setTheme(this.value)};
       var tsTgl=document.getElementById('ts-tgl');
-      tsTgl.checked=load(TS_KEY,'1')==='1';
+      tsTgl.checked=DATA.pdf||load(TS_KEY,'1')==='1';
       document.body.classList.toggle('hide-ts',!tsTgl.checked);
       tsTgl.onchange=function(){document.body.classList.toggle('hide-ts',!this.checked);save(TS_KEY,this.checked?'1':'0')};
       var viewSel=document.getElementById('view-sel');
@@ -9410,10 +9805,10 @@ function openPopoutPage(opt) {
       var chkTgl=document.getElementById('chk-tgl');
       var bulkBar=document.getElementById('bulk-bar');
       function msgBody(m){
-        if(viewMode==='rendered'||(viewMode==='auto'&&!m.autoRaw))return '<div class="msg-body">'+(m.html||'')+'</div>';
-        if(viewMode==='auto')return '<pre class="msg-body">'+esc(m.md||'')+'</pre>';
+        if(viewMode==='rendered'||(viewMode==='auto'&&!m.autoRaw))return '<div class="msg-body" dir="auto">'+(m.html||'')+'</div>';
+        if(viewMode==='auto')return '<pre class="msg-body message-markdown" dir="auto">'+esc(m.md||'')+'</pre>';
         var raw=viewMode==='markdown'?(m.md||''):viewMode==='html'?(m.html||''):(m.json||'');
-        return '<pre class="msg-body">'+esc(raw)+'</pre>';
+        return '<pre class="msg-body'+(viewMode==='markdown'?' message-markdown':'')+'" dir="'+(viewMode==='markdown'?'auto':'ltr')+'">'+esc(raw)+'</pre>';
       }
       function currentCopyKind(){
         if(viewMode==='rendered')return (copySel&&copySel.value!=='dropdown')?copySel.value:'seen';
@@ -9457,7 +9852,7 @@ function openPopoutPage(opt) {
           }
           if(viewMode==='auto'&&DATA.msgs[i]?.autoRaw){
             var b=document.createElement('button');b.className='copy-btn';b.textContent='Copy source';
-            b.title='Copy this command or tool output as literal text';b.onclick=function(){copyMsg(i,'md',b)};slot.appendChild(b);return;
+            b.title='Copy this message as literal text';b.onclick=function(){copyMsg(i,'md',b)};slot.appendChild(b);return;
           }
           if(!copySel)return;
           var mode=copySel.value;
@@ -9489,8 +9884,12 @@ function openPopoutPage(opt) {
         renderCopyControls();
         updateBulk();
       }
-      viewSel.value=viewMode;
-      viewSel.onchange=function(){viewMode=this.value;applyView()};
+      viewSel.value=prefView;
+      viewSel.onchange=function(){prefView=this.value;viewMode=prefView==='current'?DATA.sidebarMode:prefView;savePrintPrefs();applyView()};
+      window.addEventListener('storage',function(e){
+        if(e.key!=='mv-branch-print-v1')return;
+        try{var p=JSON.parse(e.newValue||'{}')||{};prefView=['current','auto','rendered','markdown','html','json'].includes(p.view)?p.view:'current';DATA.printPrefs={view:prefView,smartBreak:p.smartBreak!==false};viewSel.value=prefView;if(smartBreak)smartBreak.checked=DATA.printPrefs.smartBreak;viewMode=prefView==='current'?DATA.sidebarMode:prefView;applyView()}catch(err){}
+      });
       copySel.value=load(COPY_KEY,'dropdown');
       copySel.onchange=function(){save(COPY_KEY,this.value);renderCopyControls()};
       function updateBulk(){
@@ -9569,13 +9968,14 @@ function openPopoutPage(opt) {
   w.document.close();
 }
 
-document.getElementById('btn-popout').addEventListener('click', () => {
+function openSelectedNodePopout(pdf = false) {
   const mode = state.viewMode;
   const nodeId = state.selectedNodeId;
   const conv = getActiveConv();
   const node = conv?.data?.mapping?.[nodeId];
-  const text = node ? getNodeText(node) : '';
-  const role = node ? getNodeRole(node) : 'other';
+  if (!node) { showNotif('No message selected', 'error'); return; }
+  const text = getNodeText(node);
+  const role = getNodeRole(node);
   const roleLabel = node ? getNodeKind(node).label : 'Message';
   const ts = node?.message?.create_time ? formatNodeDate(node.message.create_time) : '';
   const rawModel = node?.message?.metadata?.model;
@@ -9592,363 +9992,16 @@ document.getElementById('btn-popout').addEventListener('click', () => {
     mode,
     multi: false,
     asTab: true,
+    pdf,
     messages: [{ role, kind:node ? getNodeKind(node).kind : 'other', autoRaw:node ? effectiveMessageView(node,'auto') === 'markdown' : false, label: roleLabel, ts, md: text || '', html: renderedHtml, json }],
     fullMd: text || '',
     fullHtml: renderedHtml,
     fullJson: json,
   });
-});
-
-function exportPDF(forceBranch) {
-  const conv = getActiveConv();
-  const isNode = forceBranch ? false : document.getElementById('ptab-node').classList.contains('active');
-  const mode = isNode ? state.viewMode : (state.branchViewMode || 'rendered');
-
-  // Build content
-  let title = conv?.title || 'Export';
-  const createdStr = conv ? (formatNodeDate(getConvCreatedTime(conv)) || '') : '';
-  let htmlContent = '';
-  const roleColors = { user: '#2563eb', assistant: '#16a34a', system: '#6b7280', other: '#9333ea' };
-  const roleBgs = { user: 'rgba(37,99,235,0.07)', assistant: 'rgba(22,163,74,0.07)', system: 'rgba(107,114,128,0.08)', other: 'rgba(147,51,234,0.07)' };
-  const roleLabels = { user: 'User', assistant: 'Assistant', system: 'System', other: 'Other' };
-  const wrapMsg = (role, body, timeStr, kindLabel, kindId) => {
-    const color = KIND_COLORS[kindId]?.[0] || roleColors[role] || '#6b7280';
-    const bg = roleBgs[role] || roleBgs.other;
-    return `<div class="msg" data-role="${escapeHtml(role)}" data-color="${color}" data-time="${escapeHtml(timeStr || '')}" style="background:${bg};border-left-color:${color}">
-      <div class="msg-role" style="color:${color}">${escapeHtml(kindLabel || roleLabels[role] || role)}${timeStr ? `<span class="msg-role-time">${escapeHtml(timeStr)}</span>` : ''}</div>
-      <div class="msg-body">${body}</div>
-    </div>`;
-  };
-
-  if (isNode) {
-    const nodeId = state.selectedNodeId;
-    const node = conv?.data?.mapping?.[nodeId];
-    const text = node ? getNodeText(node) : '';
-    const role = node ? getNodeRole(node) : 'other';
-    if (effectiveMessageView(node, mode) === 'rendered') {
-      htmlContent = wrapMsg(role, safeMessageHtml(text || ''), formatNodeDate(node?.message?.create_time) || '', node ? getNodeKind(node).label : 'Message', node ? getNodeKind(node).kind : 'other');
-    } else {
-      htmlContent = wrapMsg(role, `<pre>${escapeHtml(mode === 'json' ? JSON.stringify(node, null, 2) : (mode === 'html' ? safeMessageHtml(text || '') : (text || '')))}</pre>`, formatNodeDate(node?.message?.create_time) || '', node ? getNodeKind(node).label : 'Message', node ? getNodeKind(node).kind : 'other');
-    }
-  } else {
-    const path = state._branchPath;
-    if (!path) { showNotif('No branch selected', 'error'); return; }
-    const visibleNodes = getVisibleBranchNodes();
-    htmlContent = visibleNodes.map(n => {
-      const role = getNodeRole(n);
-      const text = getNodeText(n);
-      let body = '';
-      if (effectiveMessageView(n,mode) === 'rendered') body = safeMessageHtml(text || '');
-      else if (mode === 'json') body = `<pre>${escapeHtml(JSON.stringify(n, null, 2))}</pre>`;
-      else body = `<pre>${escapeHtml(text || '')}</pre>`;
-      return wrapMsg(role, body, formatNodeDate(n.message?.create_time) || '', getNodeKind(n).label, getNodeKind(n).kind);
-    }).join('');
-  }
-
-  // Values injected into the generated print window's <script> block. JSON.stringify
-  // alone is not enough: it leaves "<" and U+2028/U+2029 raw, so a crafted
-  // conversation title could close the script tag or break the script.
-  const jsLiteral = (v) => {
-    const BS = String.fromCharCode(92);
-    return JSON.stringify(v)
-      .split('<').join(BS + 'u003c')
-      .split(String.fromCharCode(0x2028)).join(BS + 'u2028')
-      .split(String.fromCharCode(0x2029)).join(BS + 'u2029');
-  };
-  const printWindow = window.open('', '_blank');
-  printWindow.document.write(`<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<title>${escapeHtml(title)}</title>
-<style>
-  @page { size: letter portrait; margin: ${forceBranch ? '0.5in' : '0'}; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font-family: Georgia, 'Times New Roman', serif; font-size: 11pt; line-height: 1.6; color: #111; background: #fff; }
-  #pages { width: 8.5in; }
-  .page { width: 8.5in; height: 11in; padding: 0.6in 0.7in 0.5in; page-break-after: always; display: flex; flex-direction: column; }
-  .page:last-child { page-break-after: auto; }
-  .page-head { flex-shrink: 0; display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 6pt; margin-bottom: 10pt; border-bottom: 2.5pt solid #999; font-family: Arial, sans-serif; }
-  .page-role { font-size: 11pt; font-weight: bold; text-transform: uppercase; letter-spacing: .1em; }
-  .page-num { font-size: 8pt; color: #888; }
-  .page-body { flex: 1; overflow: hidden; }
-  .page-foot { flex-shrink: 0; font-family: Arial, sans-serif; font-size: 8pt; color: #888; display: flex; justify-content: space-between; padding-top: 6pt; border-top: 1pt solid #ddd; margin-top: 10pt; }
-  .doc-wrap { background: #f7f7f7; border: 1pt solid #ddd; border-left: 4pt solid #555; border-radius: 4pt; padding: 12pt 14pt; margin-bottom: 12pt; }
-  .doc-title { font-size: 17pt; font-weight: bold; color: #111; margin-bottom: 4pt; }
-  .doc-subtitle { font-size: 9pt; color: #555; font-family: Arial, sans-serif; }
-  .block { padding-bottom: 10pt; }
-  .msg { padding: 10pt 12pt; border-left: 3pt solid #999; border-radius: 4pt; }
-  .msg-role { font-size: 8pt; font-weight: bold; text-transform: uppercase; letter-spacing: .06em; font-family: Arial, sans-serif; margin-bottom: 4pt; display: flex; justify-content: space-between; align-items: baseline; gap: 10pt; }
-  .msg-role-time { font-weight: normal; text-transform: none; letter-spacing: 0; font-size: 8pt; color: #666; white-space: nowrap; }
-  .msg-body p { margin-bottom: 6pt; }
-  .msg-body p:last-child { margin-bottom: 0; }
-  .msg-body h1,.msg-body h2,.msg-body h3 { font-size: 12pt; font-weight: bold; margin: 10pt 0 4pt; }
-  .msg-body ul,.msg-body ol { margin: 4pt 0 4pt 18pt; }
-  .msg-body li { margin-bottom: 2pt; }
-  .msg-body pre { font-family: 'Courier New', monospace; font-size: 9pt; background: #f5f5f5; border: 1pt solid #ddd; padding: 8pt; border-radius: 3pt; overflow-wrap: break-word; white-space: pre-wrap; margin: 6pt 0; }
-  .msg-body code { font-family: 'Courier New', monospace; font-size: 9pt; background: #f5f5f5; padding: 1pt 3pt; }
-  .msg-body pre code { background: none; padding: 0; }
-  .msg-body blockquote { border-left: 3pt solid #ccc; margin-left: 0; padding-left: 10pt; color: #555; font-style: italic; }
-  .msg-body table { border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 10pt; }
-  .msg-body td, .msg-body th { border: 1pt solid #ccc; padding: 4pt 8pt; }
-  .msg-body th { background: #f0f0f0; font-weight: bold; }
-  #measure { position: absolute; left: -9999px; top: 0; width: 7.1in; visibility: hidden; }
-  ${forceBranch ? '@media print { #pages, #measure { display: none; } }' : ''}
-</style>
-</head>
-<body>
-  <div id="pages"></div>
-  <div id="measure"></div>
-  <div id="msgs">${htmlContent}</div>`);
-  // Branch: retain the original continuous document and let native printing paginate it.
-  // The node exporter is unchanged.
-  if (!forceBranch) printWindow.document.write(`
-  <script>
-    var DOC_TITLE = ${jsLiteral(title)};
-    var DOC_MODE = ${jsLiteral(mode)};
-    var DOC_CREATED = ${jsLiteral(createdStr)};
-    var roleLabels = { user: 'User', assistant: 'Assistant', system: 'System', other: 'Other' };
-    var roleBgs = { user: 'rgba(37,99,235,0.07)', assistant: 'rgba(22,163,74,0.07)', system: 'rgba(107,114,128,0.08)', other: 'rgba(147,51,234,0.07)' };
-    var measure = document.getElementById('measure');
-    var pagesWrap = document.getElementById('pages');
-    var msgs = Array.prototype.slice.call(document.querySelectorAll('#msgs .msg'));
-    var pageNum = 0;
-    var curBody = null;
-    var curUsed = 0;
-    var pageAvail = 0;
-
-    function h(el) { measure.appendChild(el); var v = el.offsetHeight; measure.removeChild(el); return v; }
-    function remaining() { return curBody ? pageAvail - curUsed : 0; }
-    function pageMaxH() { return curBody ? pageAvail : 0; }
-
-    function newPage(role, color) {
-      pageNum++;
-      var p = document.createElement('div');
-      p.className = 'page';
-      var head = document.createElement('div');
-      head.className = 'page-head';
-      head.style.color = color;
-      head.style.borderBottomColor = color;
-      var label = document.createElement('span');
-      label.className = 'page-role';
-      label.textContent = ((roleLabels[role] || role || 'Message').toUpperCase());
-      var num = document.createElement('span');
-      num.className = 'page-num';
-      num.textContent = 'Page ' + pageNum;
-      head.appendChild(label);
-      head.appendChild(num);
-      var body = document.createElement('div');
-      body.className = 'page-body';
-      var foot = document.createElement('div');
-      foot.className = 'page-foot';
-      var t = document.createElement('span');
-      t.textContent = DOC_TITLE;
-      var fn = document.createElement('span');
-      fn.textContent = 'Page ' + pageNum;
-      foot.appendChild(t);
-      foot.appendChild(fn);
-      p.appendChild(head); p.appendChild(body); p.appendChild(foot);
-      pagesWrap.appendChild(p);
-      curBody = body;
-      curUsed = 0;
-      pageAvail = body.clientHeight;
-    }
-
-    function place(el, role, color) {
-      var elH = h(el);
-      if (!curBody || elH > remaining()) newPage(role, color);
-      curBody.appendChild(el);
-      curUsed += elH;
-    }
-
-    function msgPart(role, color, children, withLabel, timeStr) {
-      var m = document.createElement('div');
-      m.className = 'msg';
-      m.style.background = roleBgs[role] || roleBgs.other;
-      m.style.borderLeftColor = color;
-      if (withLabel) {
-        var l = document.createElement('div');
-        l.className = 'msg-role';
-        l.style.color = color;
-        var lt = document.createElement('span');
-        lt.textContent = (roleLabels[role] || role || 'Message').toUpperCase();
-        l.appendChild(lt);
-        if (timeStr) {
-          var st = document.createElement('span');
-          st.className = 'msg-role-time';
-          st.textContent = timeStr;
-          l.appendChild(st);
-        }
-        m.appendChild(l);
-      }
-      var b = document.createElement('div');
-      b.className = 'msg-body';
-      children.forEach(function(c) { b.appendChild(c); });
-      m.appendChild(b);
-      var w = document.createElement('div');
-      w.className = 'block';
-      w.appendChild(m);
-      return w;
-    }
-
-    function splitPre(pre, maxH) {
-      var lines = pre.textContent.split('\n');
-      var parts = [];
-      var buf = [];
-      var cur = pre.cloneNode(false);
-      lines.forEach(function(ln) {
-        buf.push(ln);
-        cur.textContent = buf.join('\n');
-        if (h(cur) > maxH && buf.length > 1) {
-          buf.pop();
-          cur.textContent = buf.join('\n');
-          parts.push(cur);
-          cur = pre.cloneNode(false);
-          buf = [ln];
-        }
-      });
-      cur.textContent = buf.join('\n');
-      if (cur.textContent) parts.push(cur);
-      return parts;
-    }
-
-    function splitChildren(el, maxH) {
-      var kids = Array.prototype.slice.call(el.children);
-      if (!kids.length) return [el];
-      var parts = [];
-      var acc = el.cloneNode(false);
-      var accH = 0;
-      kids.forEach(function(k) {
-        var kh = h(k);
-        if (accH + kh > maxH && acc.children.length) {
-          parts.push(acc);
-          acc = el.cloneNode(false);
-          accH = 0;
-        }
-        acc.appendChild(k);
-        accH += kh;
-      });
-      if (acc.children.length) parts.push(acc);
-      return parts;
-    }
-
-    function splitTable(tbl, maxH) {
-      var rows = Array.prototype.slice.call(tbl.querySelectorAll('tr'));
-      if (!rows.length) return [tbl];
-      var header = rows[0];
-      var parts = [];
-      var cur = tbl.cloneNode(false);
-      var accH = 0;
-      rows.forEach(function(tr, i) {
-        if (i === 0) {
-          cur.appendChild(tr.cloneNode(true));
-          accH = h(tr);
-          return;
-        }
-        var nh = h(tr);
-        if (accH + nh > maxH && cur.children.length) {
-          parts.push(cur);
-          cur = tbl.cloneNode(false);
-          var h2 = header.cloneNode(true);
-          cur.appendChild(h2);
-          accH = h(h2);
-        }
-        cur.appendChild(tr);
-        accH += nh;
-      });
-      if (cur.children.length) parts.push(cur);
-      return parts;
-    }
-
-    function truncateAt(el, count) {
-      var c = el.cloneNode(true);
-      var tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
-      var left = count, node;
-      while ((node = tw.nextNode())) {
-        if (left <= 0) { node.data = ''; continue; }
-        if (node.data.length > left) { node.data = node.data.slice(0, left); left = 0; }
-        else left -= node.data.length;
-      }
-      return c;
-    }
-
-    function splitByText(el, maxH) {
-      var total = el.textContent.length;
-      var lo = 0, hi = total;
-      while (lo < hi) {
-        var mid = Math.ceil((lo + hi) / 2);
-        if (h(truncateAt(el, mid)) <= maxH) lo = mid; else hi = mid - 1;
-      }
-      if (lo >= total) return [el];
-      var first = truncateAt(el, lo);
-      var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      var left = lo, node;
-      while ((node = tw.nextNode())) {
-        if (left <= 0) break;
-        if (node.data.length > left) { node.data = node.data.slice(left); left = 0; }
-        else left -= node.data.length;
-      }
-      return [first, el];
-    }
-
-    function splitBlock(el, maxH) {
-      if (el.tagName === 'PRE') return splitPre(el, maxH);
-      if (el.tagName === 'TABLE') return splitTable(el, maxH);
-      if (el.children.length >= 2) return splitChildren(el, maxH);
-      return splitByText(el, maxH);
-    }
-
-    function placeMessage(m) {
-      var role = m.getAttribute('data-role') || 'other';
-      var color = m.getAttribute('data-color') || '#9333ea';
-      var timeStr = m.getAttribute('data-time') || '';
-      var mH = h(m);
-      if (mH <= pageMaxH()) {
-        var w = document.createElement('div');
-        w.className = 'block';
-        w.appendChild(m);
-        place(w, role, color);
-        return;
-      }
-      var kids = Array.prototype.slice.call(m.querySelector('.msg-body').children);
-      var first = true;
-      kids.forEach(function(k) {
-        var kh = h(k);
-        var parts = kh > pageMaxH() ? splitBlock(k, pageMaxH()) : [k];
-        parts.forEach(function(part) {
-          place(msgPart(role, color, [part], first, timeStr), role, color);
-          first = false;
-        });
-      });
-    }
-
-    var titleBlock = document.createElement('div');
-    titleBlock.className = 'block';
-    // Built with DOM APIs (not innerHTML) so a crafted conversation title cannot
-    // inject markup into the print window.
-    var titleWrap = document.createElement('div');
-    titleWrap.className = 'doc-wrap';
-    var titleEl = document.createElement('div');
-    titleEl.className = 'doc-title';
-    titleEl.textContent = DOC_TITLE;
-    var subEl = document.createElement('div');
-    subEl.className = 'doc-subtitle';
-    subEl.textContent = 'Created: ' + (DOC_CREATED || 'unknown') + (DOC_MODE ? ' · View: ' + DOC_MODE : '');
-    titleWrap.appendChild(titleEl);
-    titleWrap.appendChild(subEl);
-    titleBlock.appendChild(titleWrap);
-    place(titleBlock, msgs.length ? msgs[0].getAttribute('data-role') || '' : '', msgs.length ? msgs[0].getAttribute('data-color') || '#999' : '#999');
-    msgs.forEach(function(m) { placeMessage(m); });
-    if (!curBody) newPage('Message', '#999');
-    window.print();
-  <\/script>`);
-  printWindow.document.write(`</body>
-</html>`);
-  printWindow.document.close();
 }
-document.getElementById('btn-pdf').addEventListener('click', () => exportPDF(false));
-document.getElementById('btn-pdf-branch').addEventListener('click', () => exportPDF(true));
+document.getElementById('btn-popout').addEventListener('click', () => openSelectedNodePopout(false));
+document.getElementById('btn-pdf').addEventListener('click', () => openSelectedNodePopout(true));
+document.getElementById('btn-pdf-branch').addEventListener('click', () => openBranchPopout(true));
 
 document.getElementById('btn-toggle-meta').addEventListener('click', () => {
   state.showMeta = !state.showMeta;
@@ -9990,9 +10043,9 @@ document.getElementById('btn-export-branch').addEventListener('click', () => {
       const s = { bg:'rgba(100,116,139,0.09)', border:palette[0], label:palette[0] };
       const body = effectiveMessageView(n,mode) === 'markdown'
         ? `<pre>${escapeHtml(text || '')}</pre>` : safeMessageHtml(text || '');
-      return `<div style="margin-bottom:8px;padding:14px 16px;border-radius:8px;background:${s.bg};border-left:3px solid ${s.border}"><div style="font-size:10px;font-weight:700;text-transform:uppercase;color:${s.label};margin-bottom:8px;letter-spacing:.07em">${escapeHtml(getNodeKind(n).label)}</div><div>${body}</div></div>`;
+      return `<div style="margin-bottom:8px;padding:14px 16px;border-radius:8px;background:${s.bg};border-left:3px solid ${s.border}"><div style="font-size:10px;font-weight:700;text-transform:uppercase;color:${s.label};margin-bottom:8px;letter-spacing:.07em">${escapeHtml(getNodeKind(n).label)}</div><div class="export-message" dir="auto">${body}</div></div>`;
     }).join('');
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(conv?.title || 'Branch')}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;padding:32px;max-width:820px;margin:0 auto;line-height:1.7;color:#1a1d2e;background:#f0f2f8}h1{font-size:17px;font-weight:600;margin-bottom:20px;padding-bottom:12px;border-bottom:2px solid #d0d4e8}p{margin-bottom:10px}pre{background:#dde0ee;padding:12px;border-radius:6px;overflow-x:auto;margin:8px 0}code{font-family:monospace;font-size:12.5px}blockquote{border-left:3px solid #00c49a;padding-left:12px;color:#6b7280;font-style:italic;margin:8px 0}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{padding:6px 10px;border:1px solid #c8cce0}th{background:#dde0ee}</style></head><body><h1>${escapeHtml(conv?.title || 'Branch')}</h1>${htmlParts}</body></html>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(conv?.title || 'Branch')}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;padding:32px;max-width:820px;margin:0 auto;line-height:1.7;color:#1a1d2e;background:#f0f2f8}h1{font-size:17px;font-weight:600;margin-bottom:20px;padding-bottom:12px;border-bottom:2px solid #d0d4e8}p{margin-bottom:10px}.export-message{text-align:${validMessageAlignment(state.settings.messageAlignment)};word-break:normal;overflow-wrap:normal;hyphens:none;overflow-x:auto}.export-message>pre{white-space:pre-wrap;unicode-bidi:plaintext}.export-message pre code{direction:ltr;text-align:left;unicode-bidi:isolate}pre{background:#dde0ee;padding:12px;border-radius:6px;overflow-x:auto;margin:8px 0}code{font-family:monospace;font-size:12.5px}blockquote{border-left:3px solid #00c49a;padding-left:12px;color:#6b7280;font-style:italic;margin:8px 0}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{padding:6px 10px;border:1px solid #c8cce0}th{background:#dde0ee}</style></head><body><h1>${escapeHtml(conv?.title || 'Branch')}</h1>${htmlParts}</body></html>`;
     exportText(html, safeName + '-branch', 'html');
   } else if (mode === 'markdown') {
     const text = path.map(n => `**[${getNodeKind(n).label.toUpperCase()}]**\n\n${getNodeText(n)}`).join('\n\n---\n\n');
@@ -10012,7 +10065,7 @@ document.getElementById('btn-export-branch').addEventListener('click', () => {
   }
 });
 
-document.getElementById('btn-popout-branch').addEventListener('click', () => {
+function openBranchPopout(pdf = false) {
   const path = state._branchPath;
   if (!path) return;
   const conv = getActiveConv();
@@ -10046,12 +10099,14 @@ document.getElementById('btn-popout-branch').addEventListener('click', () => {
     mode,
     multi: true,
     asTab: true,
+    pdf,
     messages,
     fullMd,
     fullHtml,
     fullJson,
   });
-});
+}
+document.getElementById('btn-popout-branch').addEventListener('click', () => openBranchPopout(false));
 
 document.getElementById('btn-export-chatgpt').addEventListener('click', () => {
   const conv = getActiveConv();
@@ -10233,6 +10288,7 @@ document.getElementById('btn-zoom-out').addEventListener('click', () => {
   d3.select('#graph-svg').transition().duration(300).call(zoom.scaleBy, 0.7);
 });
 document.getElementById('btn-fit').addEventListener('click', fitGraph);
+document.getElementById('btn-focus-selected').addEventListener('click', focusSelectedNode);
 
 // Graph export
 document.getElementById('btn-export-graph').addEventListener('click', () => {
@@ -10572,6 +10628,13 @@ document.getElementById('btn-close-conv').addEventListener('click', closeConvers
 
 // Modals
 document.getElementById('btn-settings').addEventListener('click', () => { buildSettings(); openModal('modal-settings'); });
+window.addEventListener('storage', e => {
+  if (e.key === BRANCH_PRINT_KEY && document.getElementById('modal-settings').classList.contains('visible')) {
+    const p = branchPrintPrefs();
+    document.getElementById('settings-print-view').value = p.view;
+    document.getElementById('settings-smart-break').checked = p.smartBreak;
+  }
+});
 document.getElementById('btn-help').addEventListener('click', () => {
   const sidebar = document.getElementById('help-nav');
   sidebar._built = false; // allow rebuild each open so search resets
@@ -10888,7 +10951,24 @@ syncSearchRoleButtons();
 // MAINTAINER NOTES block at the top of this file.
 const changelog = [
   {
-    version: 'v8.8.3', date: '2026-11-27', latest: true,
+    version: 'v8.9.0', date: '2026-11-29', latest: true,
+    items: [
+      { type: 'new', text: '<strong>Return to selected node</strong> — a target button in the graph controls centers the currently selected visible node at 140% zoom without changing selection or node positions, recovering from extreme zoom or panning.' },
+      { type: 'new', text: '<strong>Search hover previews</strong> — read complete matching messages as rendered Markdown in a scrollable panel without navigating away. Copy still defaults to original Markdown source, independently of the preview. The preview closes after a configurable 300 ms mouse-leave delay unless the pointer enters the preview.' },
+      { type: 'change', text: '<strong>Tabbed Settings and collapsed type customizer</strong> — settings are grouped by purpose in left-side tabs, every slider has a synchronized numeric input, and Branch message-type customization starts closed.' },
+      { type: 'new', text: '<strong>Search role reset</strong> — None clears all search role selections; All restores every role.' },
+      { type: 'new', text: '<strong>Shared branch print options</strong> — both popouts can match sidebar Auto formatting, choose a view, and optionally start a user prompt on a fresh page when the assistant occupies most of the preceding page. Defaults are available in Tools → Settings → Printing &amp; export.' },
+      { type: 'change', text: '<strong>New settings defaults</strong> — recent visits, browser history persistence, System nodes and Other nodes are off; message types start on Replies, user prompts in Auto use Markdown source, search debounce is 300 ms, smart user-prompt page breaks are enabled, and Branch Path starts on To latest reply. Existing saved preferences remain unchanged.' },
+      { type: 'new', text: '<strong>Clear all browser-saved data</strong> — Settings → Privacy now offers a confirmed reset of viewer-owned browser storage, including themes, history, privacy and popout preferences, followed by a reload with factory defaults. Original files and downloads are untouched.' },
+      { type: 'new', text: '<strong>Branch popout print button</strong> — Print / Save as PDF opens the native browser print dialog from the regular branch popout, using the current view and smart page-break options. The button is excluded from printed output.' },
+      { type: 'new', text: '<strong>Selected Node popout and PDF parity</strong> — both selected-message actions use the same shared view defaults, sidebar Auto formatting, clean native Letter printing and manual Print / Save as PDF button as branch popouts. The node PDF opens for review rather than printing immediately; smart prompt breaks remain branch-only.' },
+      { type: 'new', text: '<strong>Search preview copy formats</strong> — copy the entire previewed message as Markdown (default), formatted rich text, sanitized HTML source or complete node JSON without navigating to it.' },
+      { type: 'change', text: '<strong>Message wrapping and alignment</strong> — message views no longer force words to split; justified alignment is the default, with shared alignment options in Settings → Messages &amp; graph. Prose detects RTL direction automatically; popouts and printing use the same preference.' },
+      { type: 'fix', text: '<strong>Clean branch printing</strong> — theme, selection, copy and other screen controls are excluded from printed output; long messages can flow across pages.' },
+    ]
+  },
+  {
+    version: 'v8.8.3', date: '2026-11-27', latest: false,
     items: [
       { type: 'fix', text: '<strong>Branch PDF pop-out</strong> — restores the original continuous view from v8.8.0, without a print toolbar or automatic print dialog. Chrome handles pagination with half-inch native print margins.' },
     ]
@@ -11325,7 +11405,7 @@ const changelog = [
 ];
 
 
-console.log('ChatGPT JSON Tree Viewer v8.8.3 loaded. Drop a JSON file to get started.');
+console.log('ChatGPT JSON Tree Viewer v8.9.0 loaded. Drop a JSON file to get started.');
 
 // ============================================================
 // MOBILE HAMBURGER MENU
